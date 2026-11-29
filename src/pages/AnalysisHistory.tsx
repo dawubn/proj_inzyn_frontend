@@ -137,6 +137,7 @@ export default function AnalysisHistory() {
         analysis.id,
         analysis.document_id,
         analysis.status,
+        analysis.custom_document_type_name ?? '',
         statusLabel,
       ].join(' ');
 
@@ -247,7 +248,9 @@ export default function AnalysisHistory() {
                   </div>
 
                   <div className="w-40 shrink-0">
-                    <p className="text-[11px] font-semibold text-[#6B7280]">Document type</p>
+                    <p className="text-[11px] font-semibold text-[#6B7280]">
+                      Profile / document type
+                    </p>
                   </div>
 
                   <div className="w-48 shrink-0">
@@ -294,11 +297,12 @@ export default function AnalysisHistory() {
                       const viewDisabled = isViewDisabled(analysis.status);
 
                       const displayedDocumentType =
-                        effectiveType && effectiveType !== 'unknown'
+                        analysis.custom_document_type_name ??
+                        (effectiveType && effectiveType !== 'unknown'
                           ? getDocumentTypeLabel(effectiveType)
                           : cancelled || isFailedStatus(analysis.status)
                             ? 'Not detected'
-                            : 'Not detected yet';
+                            : 'Not detected yet');
 
                       const viewTitle = cancelled
                         ? 'Processing was cancelled. Results are unavailable.'

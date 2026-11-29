@@ -48,7 +48,7 @@ export default function AppLayout() {
   };
 
   function renderMenuButton({ label, path, icon: Icon }: MenuButtonProps) {
-    const isActive = currentPath === path;
+    const isActive = currentPath === path || currentPath.startsWith(`${path}/`);
 
     return (
       <button
@@ -57,8 +57,11 @@ export default function AppLayout() {
           navigate(path);
           setIsSidebarOpen(false);
         }}
-        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${isActive ? 'bg-white font-medium text-black shadow-sm' : 'text-gray-600 hover:bg-white/70 hover:text-black'
-          }`}
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+          isActive
+            ? 'bg-white font-medium text-black shadow-sm'
+            : 'text-gray-600 hover:bg-white/70 hover:text-black'
+        }`}
       >
         <Icon size={16} />
         {label}

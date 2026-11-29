@@ -178,6 +178,7 @@ export async function fetchAnalysisOptions(): Promise<AnalysisOptionsResponse> {
 export async function startDocumentAnalysis(
   documentId: string,
   options?: AnalysisStartOptions,
+  validationProfileId?: string,
 ): Promise<AnalysisResponse> {
   // Built by hand: the categories have to be sent as a repeated parameter
   const params = new URLSearchParams({ document_id: documentId });
@@ -189,6 +190,7 @@ export async function startDocumentAnalysis(
     params.set('ai_analysis', String(options.aiAnalysis));
     if (options.aiModel) params.set('ai_model', options.aiModel);
   }
+  if (validationProfileId) params.set('validation_profile_id', validationProfileId);
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
   const response = await fetch(`${apiUrl}/api/v1/redactions/legal-analysis?${params}`, {

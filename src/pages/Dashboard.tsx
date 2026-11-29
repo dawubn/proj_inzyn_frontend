@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw, X } from 'lucide-react';
+import { ListChecks, RefreshCw, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/hooks/auth/useMe';
 import { fetchDocuments } from '@/api/documents-wrapper';
 import type { DocumentResponse } from '@/api/generated/model';
 import { formatDate } from '@/lib/formatters';
+import { PROFILES_ROUTE } from '@/lib/profileRoutes';
 import {
   getAnalysisStatusConfig,
   isCompletedStatus,
@@ -179,12 +180,23 @@ export default function Dashboard() {
               </h1>
             </div>
 
-            <Button
-              onClick={() => navigate('/document-analysis')}
-              className="h-10 w-full rounded-lg bg-[#171717] px-4 text-sm font-medium text-white hover:bg-[#2A2A2A] sm:w-auto sm:min-w-[190px]"
-            >
-              New Document Analysis
-            </Button>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button
+                asChild
+                variant="outline"
+                className="h-10 w-full rounded-lg border-[#E5E5E5] bg-white px-4 text-[#171717] hover:bg-gray-100 sm:w-auto"
+              >
+                <Link to={PROFILES_ROUTE}>
+                  <ListChecks /> Custom profiles
+                </Link>
+              </Button>
+              <Button
+                onClick={() => navigate('/document-analysis')}
+                className="h-10 w-full rounded-lg bg-[#171717] px-4 text-sm font-medium text-white hover:bg-[#2A2A2A] sm:w-auto sm:min-w-[190px]"
+              >
+                New Document Analysis
+              </Button>
+            </div>
           </div>
         </div>
 

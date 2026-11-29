@@ -134,6 +134,8 @@ export type FormalCheck = {
   rule_id: string;
   rule_name: string;
   field_name?: string | null;
+  applies_to?: string | null;
+  source_document_type?: string | null;
   outcome: FormalOutcome;
   severity: string;
   reason_code?: string;
@@ -144,6 +146,9 @@ export type FormalSummary = {
   schema_version?: number;
   validation_status?: string;
   rule_results?: FormalCheck[];
+  profile_name?: string;
+  custom_profile_id?: string;
+  custom_profile_revision?: number;
 };
 export type FormalRow = { check: FormalCheck; issueIndex: number | null };
 

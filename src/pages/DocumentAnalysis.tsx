@@ -8,7 +8,19 @@ import { FolderOpen, Upload, X } from 'lucide-react';
 import { formatFileSize } from '@/lib/formatters';
 import AnalysisSettingsPanel from '@/features/analysis/AnalysisSettingsPanel';
 import { useAnalysisSettings } from '@/hooks/analysis/useAnalysisSettings';
+import { useValidationProfiles } from '@/hooks/analysis/useValidationProfiles';
 import { processingUrl } from '@/lib/analysisStatus';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { ValidationProfileSummary } from '@/api/validationProfiles';
 import {
   DOCUMENT_TYPE_LABELS,
   MAX_FILES_COUNT,
@@ -23,7 +35,7 @@ type QueueItem = {
   id: string;
   name: string;
   size: number;
-  profile: string;
+  profileChoice: string;
   source: 'device' | 'library';
   file?: File;
   documentId?: string;
@@ -31,8 +43,59 @@ type QueueItem = {
 };
 
 const AUTO = 'auto';
+const CUSTOM_PROFILE_PREFIX = 'custom:';
 
 const PROFILE_OPTIONS = Object.entries(DOCUMENT_TYPE_LABELS).filter(([key]) => key !== 'unknown');
+
+function ValidationProfileSelect({
+  value,
+  onValueChange,
+  label,
+  disabled,
+  customProfiles,
+  placeholder,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  label: string;
+  disabled: boolean;
+  customProfiles: ValidationProfileSummary[];
+  placeholder?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onValueChange} disabled={disabled}>
+      <SelectTrigger
+        aria-label={label}
+        className="min-h-11 w-full text-base sm:min-h-10 sm:text-sm"
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectLabel>Built-in profiles</SelectLabel>
+          {PROFILE_OPTIONS.map(([key, name]) => (
+            <SelectItem key={key} value={key}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+        {customProfiles.length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Custom profiles</SelectLabel>
+              {customProfiles.map(({ id, name }) => (
+                <SelectItem key={id} value={`${CUSTOM_PROFILE_PREFIX}${id}`}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function nameWithoutExtension(name: string): string {
   const dot = name.lastIndexOf('.');
@@ -73,6 +136,7 @@ export default function DocumentAnalysis() {
   const [isStarting, setIsStarting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const analysisSettings = useAnalysisSettings();
+  const { data: customProfiles = [] } = useValidationProfiles();
 
   const selectAllRef = useRef<HTMLInputElement | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
@@ -157,10 +221,10 @@ export default function DocumentAnalysis() {
     setSelectedIds(checked ? new Set(queue.map((item) => item.id)) : new Set());
   }
 
-  function updateProfile(id: string, profile: string) {
+  function updateProfile(id: string, profileChoice: string) {
     if (startingRef.current) return;
 
-    setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, profile } : item)));
+    setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, profileChoice } : item)));
   }
 
   function removeItem(id: string) {
@@ -176,7 +240,9 @@ export default function DocumentAnalysis() {
     }
 
     setQueue((prev) =>
-      prev.map((item) => (selectedIds.has(item.id) ? { ...item, profile: bulkProfile } : item)),
+      prev.map((item) =>
+        selectedIds.has(item.id) ? { ...item, profileChoice: bulkProfile } : item,
+      ),
     );
 
     setBulkProfile('');
@@ -210,7 +276,7 @@ export default function DocumentAnalysis() {
         id: crypto.randomUUID(),
         name: doc.original_filename,
         size: doc.file_size_bytes ?? 0,
-        profile: AUTO,
+        profileChoice: AUTO,
         source: 'library',
         documentId: doc.id,
       },
@@ -260,7 +326,7 @@ export default function DocumentAnalysis() {
         name: file.name,
         size: file.size,
         lastModified: file.lastModified,
-        profile: AUTO,
+        profileChoice: AUTO,
         source: 'device',
         file,
       });
@@ -348,7 +414,6 @@ export default function DocumentAnalysis() {
     }
 
     const startOptions = analysisSettings.startOptions;
-    const start = (id: string) => startDocumentAnalysis(id, startOptions);
 
     startingRef.current = true;
     setIsStarting(true);
@@ -361,6 +426,11 @@ export default function DocumentAnalysis() {
 
     try {
       for (const item of queue) {
+        const customProfileId = item.profileChoice.startsWith(CUSTOM_PROFILE_PREFIX)
+          ? item.profileChoice.slice(CUSTOM_PROFILE_PREFIX.length)
+          : undefined;
+        const builtInType = customProfileId ? AUTO : item.profileChoice;
+        const start = (id: string) => startDocumentAnalysis(id, startOptions, customProfileId);
         let documentId = item.documentId;
         const isNewUpload = !documentId;
 
@@ -369,7 +439,7 @@ export default function DocumentAnalysis() {
             throw new Error('The source file is missing. Add it again.');
           }
 
-          const uploadedDocument = await uploadDocument(item.file, item.profile);
+          const uploadedDocument = await uploadDocument(item.file, builtInType);
           documentId = uploadedDocument.id;
 
           // Zachowujemy ID uploadu na wypadek błędu uruchomienia analizy.
@@ -382,7 +452,7 @@ export default function DocumentAnalysis() {
 
         const analysis = isNewUpload
           ? await start(documentId)
-          : await reanalyzeDocument(documentId, item.profile, {
+          : await reanalyzeDocument(documentId, builtInType, {
               updateType: patchDocumentType,
               start,
             });
@@ -591,25 +661,16 @@ export default function DocumentAnalysis() {
 
             <span aria-hidden className="hidden h-6 w-px bg-[#E5E5E5] sm:block" />
 
-            <label className="sr-only" htmlFor="bulk-profile">
-              Choose document type for selected files
-            </label>
-
-            <select
-              id="bulk-profile"
-              value={bulkProfile}
-              disabled={isStarting}
-              onChange={(event) => setBulkProfile(event.target.value)}
-              className={`${selectCls} col-span-2 sm:col-auto sm:min-w-[140px] sm:flex-1`}
-            >
-              <option value="">Choose document type</option>
-
-              {PROFILE_OPTIONS.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <div className="col-span-2 min-w-0 sm:min-w-44 sm:flex-1">
+              <ValidationProfileSelect
+                value={bulkProfile}
+                onValueChange={setBulkProfile}
+                label="Validation profile for selected files"
+                placeholder="Choose a profile"
+                disabled={isStarting}
+                customProfiles={customProfiles}
+              />
+            </div>
 
             <button
               type="button"
@@ -660,7 +721,7 @@ export default function DocumentAnalysis() {
             </div>
 
             <strong className="hidden items-center border-l border-[#E5E5E5] px-3.5 py-3 text-xs font-semibold leading-normal text-[#6B7280] sm:flex">
-              Document profile type
+              Validation profile
             </strong>
           </div>
 
@@ -668,7 +729,6 @@ export default function DocumentAnalysis() {
             <ul className="m-0 list-none p-0">
               {queue.map((item) => {
                 const selected = selectedIds.has(item.id);
-
                 return (
                   <li
                     key={item.id}
@@ -702,19 +762,13 @@ export default function DocumentAnalysis() {
 
                     <div className="flex min-w-0 items-center gap-2 px-3 pb-3 pt-1 sm:gap-2.5 sm:border-l sm:border-[#E5E5E5] sm:py-2.5 sm:pl-3.5 sm:pr-3">
                       <div className="min-w-0 flex-1">
-                        <select
-                          aria-label={`Document profile type for ${item.name}`}
-                          value={item.profile}
+                        <ValidationProfileSelect
+                          value={item.profileChoice}
+                          onValueChange={(value) => updateProfile(item.id, value)}
+                          label={`Validation profile for ${item.name}`}
                           disabled={isStarting}
-                          onChange={(event) => updateProfile(item.id, event.target.value)}
-                          className={selectCls}
-                        >
-                          {PROFILE_OPTIONS.map(([key, label]) => (
-                            <option key={key} value={key}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
+                          customProfiles={customProfiles}
+                        />
                       </div>
 
                       <button
