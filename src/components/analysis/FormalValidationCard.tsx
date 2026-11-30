@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { AnalysisReportResponse } from '@/api/generated/model';
+import { DOCUMENT_TYPE_LABELS } from '@/api/documents-wrapper';
 import { Card, CardContent } from '@/components/ui/card';
 import { severityConfig } from '@/features/document-viewer/severity';
 import {
@@ -17,6 +18,7 @@ const statusLabels: Record<string, string> = {
   indeterminate: 'Some items need a manual review.',
   unsupported: 'Checks are not yet available for this document type.',
   type_required: 'Confirm the document type and run the analysis again to check completeness.',
+  profile_type_not_covered: 'This profile has no checks for this document type.',
 };
 function CheckResult({
   check,
@@ -25,6 +27,7 @@ function CheckResult({
   onSelect,
   onHover,
   reducedMotion = false,
+  customProfile = false,
 }: {
   check: FormalCheck;
   selected?: boolean;
@@ -32,6 +35,7 @@ function CheckResult({
   onSelect?: () => void;
   onHover?: (hovered: boolean) => void;
   reducedMotion?: boolean;
+  customProfile?: boolean;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -51,10 +55,11 @@ function CheckResult({
         }
       : check.outcome === 'not_applicable'
         ? severityConfig.low
-        : check.outcome === 'fail'
+        : check.outcome === 'fail' && check.severity === 'error'
           ? severityConfig.error
           : severityConfig.warning;
-  const label = displayLabel(check.rule_name, check.field_name);
+  const label = customProfile ? check.rule_name : displayLabel(check.rule_name, check.field_name);
+  const sourceType = check.source_document_type ?? check.applies_to;
   return (
     <div
       className={`border-l-4 ${config.border} ${config.bg} p-3 rounded-lg ${selected ? 'ring-2 ring-gray-900' : hovered ? 'brightness-95' : ''}`}
@@ -75,6 +80,11 @@ function CheckResult({
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <p className={`font-medium ${config.text} text-sm`}>{label}</p>
+            {sourceType && (
+              <p className="mt-0.5 text-xs text-gray-600">
+                Check from {DOCUMENT_TYPE_LABELS[sourceType] ?? sourceType}
+              </p>
+            )}
           </div>
           <span
             className={`${config.badge} px-2 py-1 rounded text-xs font-medium whitespace-nowrap`}
@@ -82,7 +92,11 @@ function CheckResult({
             {outcomeLabels[check.outcome] ?? outcomeLabels.unknown}
           </span>
         </div>
-        <p className="text-xs text-gray-600 mt-1">{displayMessage(check)}</p>
+        <p className="mt-1 text-xs text-gray-600">
+          {customProfile && check.outcome === 'fail' && check.message?.trim()
+            ? check.message
+            : displayMessage(check)}
+        </p>
       </button>
       {check.evidence?.length > 0 && (
         <details className="mt-2 text-xs text-gray-600">
@@ -141,6 +155,7 @@ export function FormalValidationCard({
             : undefined
         }
         reducedMotion={reducedMotion}
+        customProfile={Boolean(summary.custom_profile_id && check.rule_id)}
       />
     );
   };
@@ -160,10 +175,19 @@ export function FormalValidationCard({
           {report && modern && (
             <>
               <div className="mb-4">
+                {summary.custom_profile_id && summary.profile_name && (
+                  <p className="mb-1 break-words text-sm font-medium">
+                    Custom profile · {summary.profile_name}
+                    {summary.custom_profile_revision &&
+                      ` · Version ${summary.custom_profile_revision}`}
+                  </p>
+                )}
                 <p className="text-sm text-gray-600">
                   {statusLabels[summary.validation_status ?? ''] ?? 'Results are unavailable.'}
                 </p>
-                {!['unsupported', 'type_required'].includes(summary.validation_status ?? '') && (
+                {!['unsupported', 'type_required', 'profile_type_not_covered'].includes(
+                  summary.validation_status ?? '',
+                ) && (
                   <p className="mt-1 text-xs text-gray-500">
                     Issues found: {rows.filter(({ check }) => check.outcome === 'fail').length}
                     {' · '}Manual review:{' '}

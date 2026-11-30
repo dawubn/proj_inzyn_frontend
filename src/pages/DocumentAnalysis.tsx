@@ -1,6 +1,6 @@
 import { reanalyzeDocument } from '@/lib/analysisSubmission';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent } from 'react';
+import type { ChangeEvent, CSSProperties, DragEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, Upload, X } from 'lucide-react';
@@ -8,10 +8,21 @@ import { FolderOpen, Upload, X } from 'lucide-react';
 import { formatFileSize } from '@/lib/formatters';
 import AnalysisSettingsPanel from '@/features/analysis/AnalysisSettingsPanel';
 import { useAnalysisSettings } from '@/hooks/analysis/useAnalysisSettings';
+import { useValidationProfiles } from '@/hooks/analysis/useValidationProfiles';
 import { processingUrl } from '@/lib/analysisStatus';
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { ValidationProfileSummary } from '@/api/validationProfiles';
+import {
   DOCUMENT_TYPE_LABELS,
-  MAX_FILES_COUNT,
   fetchDocuments,
   patchDocumentType,
   startDocumentAnalysis,
@@ -23,7 +34,7 @@ type QueueItem = {
   id: string;
   name: string;
   size: number;
-  profile: string;
+  profileChoice: string;
   source: 'device' | 'library';
   file?: File;
   documentId?: string;
@@ -31,8 +42,65 @@ type QueueItem = {
 };
 
 const AUTO = 'auto';
+const CUSTOM_PROFILE_PREFIX = 'custom:';
+
+// Minimum number of queued documents required to unlock the selection checkboxes.
+const MIN_DOCS_FOR_SELECTION = 2;
+
+// Maximum number of document rows visible at once; the list scrolls above this count.
+const MAX_VISIBLE_ROWS = 5;
 
 const PROFILE_OPTIONS = Object.entries(DOCUMENT_TYPE_LABELS).filter(([key]) => key !== 'unknown');
+
+function ValidationProfileSelect({
+  value,
+  onValueChange,
+  label,
+  disabled,
+  customProfiles,
+  placeholder,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  label: string;
+  disabled: boolean;
+  customProfiles: ValidationProfileSummary[];
+  placeholder?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onValueChange} disabled={disabled}>
+      <SelectTrigger
+        aria-label={label}
+        className="min-h-11 w-full text-base sm:min-h-10 sm:text-sm"
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectLabel>Built-in profiles</SelectLabel>
+          {PROFILE_OPTIONS.map(([key, name]) => (
+            <SelectItem key={key} value={key}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+        {customProfiles.length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Custom profiles</SelectLabel>
+              {customProfiles.map(({ id, name }) => (
+                <SelectItem key={id} value={`${CUSTOM_PROFILE_PREFIX}${id}`}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function nameWithoutExtension(name: string): string {
   const dot = name.lastIndexOf('.');
@@ -73,6 +141,7 @@ export default function DocumentAnalysis() {
   const [isStarting, setIsStarting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const analysisSettings = useAnalysisSettings();
+  const { data: customProfiles = [] } = useValidationProfiles();
 
   const selectAllRef = useRef<HTMLInputElement | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +173,13 @@ export default function DocumentAnalysis() {
     [queue],
   );
 
+  // Checkboxes stay disabled until the queue holds the minimum number of documents.
+  const selectionEnabled = queue.length >= MIN_DOCS_FOR_SELECTION;
+
+  // Height of the visible list area: the max visible rows times the approximate row height in rem.
+  const rowsHeightMobile = `${MAX_VISIBLE_ROWS * 6.1}rem`;
+  const rowsHeightDesktop = `${MAX_VISIBLE_ROWS * 3.8}rem`;
+
   useEffect(() => {
     if (resumeAnalysisId) {
       navigate(processingUrl([resumeAnalysisId]), { replace: true });
@@ -128,6 +204,14 @@ export default function DocumentAnalysis() {
     });
   }, [queue]);
 
+  // Clear the selection when the queue drops below the minimum required for selecting.
+  useEffect(() => {
+    if (!selectionEnabled) {
+      setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
+      setBulkProfile('');
+    }
+  }, [selectionEnabled]);
+
   useEffect(() => {
     if (!selectAllRef.current) return;
 
@@ -139,7 +223,7 @@ export default function DocumentAnalysis() {
   const totalSize = queue.reduce((sum, item) => sum + item.size, 0);
 
   function toggleSelected(id: string, checked: boolean) {
-    if (startingRef.current) return;
+    if (startingRef.current || !selectionEnabled) return;
 
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -152,15 +236,15 @@ export default function DocumentAnalysis() {
   }
 
   function toggleSelectAll(checked: boolean) {
-    if (startingRef.current) return;
+    if (startingRef.current || !selectionEnabled) return;
 
     setSelectedIds(checked ? new Set(queue.map((item) => item.id)) : new Set());
   }
 
-  function updateProfile(id: string, profile: string) {
+  function updateProfile(id: string, profileChoice: string) {
     if (startingRef.current) return;
 
-    setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, profile } : item)));
+    setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, profileChoice } : item)));
   }
 
   function removeItem(id: string) {
@@ -176,7 +260,9 @@ export default function DocumentAnalysis() {
     }
 
     setQueue((prev) =>
-      prev.map((item) => (selectedIds.has(item.id) ? { ...item, profile: bulkProfile } : item)),
+      prev.map((item) =>
+        selectedIds.has(item.id) ? { ...item, profileChoice: bulkProfile } : item,
+      ),
     );
 
     setBulkProfile('');
@@ -199,18 +285,13 @@ export default function DocumentAnalysis() {
 
     if (!doc || queuedDocumentIds.has(doc.id)) return;
 
-    if (queue.length >= MAX_FILES_COUNT) {
-      setErrorMessage(`You can upload up to ${MAX_FILES_COUNT} files at once.`);
-      return;
-    }
-
     setQueue((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
         name: doc.original_filename,
         size: doc.file_size_bytes ?? 0,
-        profile: AUTO,
+        profileChoice: AUTO,
         source: 'library',
         documentId: doc.id,
       },
@@ -225,7 +306,6 @@ export default function DocumentAnalysis() {
 
     const errors: string[] = [];
     const accepted: QueueItem[] = [];
-    let slots = MAX_FILES_COUNT - queue.length;
 
     Array.from(collection).forEach((file) => {
       const validationError = validateFiles([file]);
@@ -248,19 +328,12 @@ export default function DocumentAnalysis() {
         return;
       }
 
-      if (slots <= 0) {
-        errors.push(`${file.name}: You can upload up to ${MAX_FILES_COUNT} files at once.`);
-        return;
-      }
-
-      slots -= 1;
-
       accepted.push({
         id: crypto.randomUUID(),
         name: file.name,
         size: file.size,
         lastModified: file.lastModified,
-        profile: AUTO,
+        profileChoice: AUTO,
         source: 'device',
         file,
       });
@@ -348,7 +421,6 @@ export default function DocumentAnalysis() {
     }
 
     const startOptions = analysisSettings.startOptions;
-    const start = (id: string) => startDocumentAnalysis(id, startOptions);
 
     startingRef.current = true;
     setIsStarting(true);
@@ -361,6 +433,11 @@ export default function DocumentAnalysis() {
 
     try {
       for (const item of queue) {
+        const customProfileId = item.profileChoice.startsWith(CUSTOM_PROFILE_PREFIX)
+          ? item.profileChoice.slice(CUSTOM_PROFILE_PREFIX.length)
+          : undefined;
+        const builtInType = customProfileId ? AUTO : item.profileChoice;
+        const start = (id: string) => startDocumentAnalysis(id, startOptions, customProfileId);
         let documentId = item.documentId;
         const isNewUpload = !documentId;
 
@@ -369,10 +446,10 @@ export default function DocumentAnalysis() {
             throw new Error('The source file is missing. Add it again.');
           }
 
-          const uploadedDocument = await uploadDocument(item.file, item.profile);
+          const uploadedDocument = await uploadDocument(item.file, builtInType);
           documentId = uploadedDocument.id;
 
-          // Zachowujemy ID uploadu na wypadek błędu uruchomienia analizy.
+          // We keep the upload ID in case starting the analysis fails.
           setQueue((prev) =>
             prev.map((entry) =>
               entry.id === item.id ? { ...entry, documentId: uploadedDocument.id } : entry,
@@ -382,7 +459,7 @@ export default function DocumentAnalysis() {
 
         const analysis = isNewUpload
           ? await start(documentId)
-          : await reanalyzeDocument(documentId, item.profile, {
+          : await reanalyzeDocument(documentId, builtInType, {
               updateType: patchDocumentType,
               start,
             });
@@ -573,9 +650,7 @@ export default function DocumentAnalysis() {
                 </label>
               </div>
 
-              <p className="mt-1.5 text-xs leading-normal text-[#6B7280]">
-                PDF, JPG, PNG · up to 20 MB per file · max {MAX_FILES_COUNT} files
-              </p>
+              <p className="mt-1.5 text-xs leading-normal text-[#6B7280]">PDF, JPG, PNG</p>
             </div>
           </div>
         </section>
@@ -591,25 +666,16 @@ export default function DocumentAnalysis() {
 
             <span aria-hidden className="hidden h-6 w-px bg-[#E5E5E5] sm:block" />
 
-            <label className="sr-only" htmlFor="bulk-profile">
-              Choose document type for selected files
-            </label>
-
-            <select
-              id="bulk-profile"
-              value={bulkProfile}
-              disabled={isStarting}
-              onChange={(event) => setBulkProfile(event.target.value)}
-              className={`${selectCls} col-span-2 sm:col-auto sm:min-w-[140px] sm:flex-1`}
-            >
-              <option value="">Choose document type</option>
-
-              {PROFILE_OPTIONS.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <div className="col-span-2 min-w-0 sm:min-w-44 sm:flex-1">
+              <ValidationProfileSelect
+                value={bulkProfile}
+                onValueChange={setBulkProfile}
+                label="Validation profile for selected files"
+                placeholder="Choose a profile"
+                disabled={isStarting}
+                customProfiles={customProfiles}
+              />
+            </div>
 
             <button
               type="button"
@@ -643,10 +709,13 @@ export default function DocumentAnalysis() {
                 ref={selectAllRef}
                 type="checkbox"
                 checked={allSelected}
-                disabled={queue.length === 0 || isStarting}
+                disabled={!selectionEnabled || isStarting}
+                title={
+                  !selectionEnabled ? 'Add at least 2 documents to enable selection' : undefined
+                }
                 onChange={(event) => toggleSelectAll(event.target.checked)}
                 aria-label="Select all documents"
-                className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed sm:h-4 sm:w-4"
+                className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed disabled:opacity-40 sm:h-4 sm:w-4"
               />
 
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 leading-normal">
@@ -660,77 +729,96 @@ export default function DocumentAnalysis() {
             </div>
 
             <strong className="hidden items-center border-l border-[#E5E5E5] px-3.5 py-3 text-xs font-semibold leading-normal text-[#6B7280] sm:flex">
-              Document profile type
+              Validation profile
             </strong>
           </div>
 
           {queue.length > 0 && (
-            <ul className="m-0 list-none p-0">
-              {queue.map((item) => {
-                const selected = selectedIds.has(item.id);
+            <div
+              style={
+                {
+                  '--rows-height-mobile': rowsHeightMobile,
+                  '--rows-height-desktop': rowsHeightDesktop,
+                } as CSSProperties
+              }
+              className={
+                queue.length > MAX_VISIBLE_ROWS
+                  ? 'max-h-[var(--rows-height-mobile)] overflow-y-auto overscroll-contain sm:max-h-[var(--rows-height-desktop)]'
+                  : undefined
+              }
+            >
+              <ul className="m-0 list-none p-0">
+                {queue.map((item, index) => {
+                  const selected = selectedIds.has(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className={`${rowGrid} border-b border-[#E5E5E5] bg-white last:border-b-0 sm:min-h-14 ${
+                        selected ? 'shadow-[inset_3px_0_0_#171717]' : ''
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3 px-3 pb-1 pt-3 sm:px-4 sm:py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={!selectionEnabled || isStarting}
+                          title={
+                            !selectionEnabled
+                              ? 'Add at least 2 documents to enable selection'
+                              : undefined
+                          }
+                          onChange={(event) => toggleSelected(item.id, event.target.checked)}
+                          aria-label={`Select ${item.name}`}
+                          className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed disabled:opacity-40 sm:h-4 sm:w-4"
+                        />
 
-                return (
-                  <li
-                    key={item.id}
-                    className={`${rowGrid} border-b border-[#E5E5E5] bg-white last:border-b-0 sm:min-h-14 ${
-                      selected ? 'shadow-[inset_3px_0_0_#171717]' : ''
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3 px-3 pb-1 pt-3 sm:px-4 sm:py-2.5">
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        disabled={isStarting}
-                        onChange={(event) => toggleSelected(item.id, event.target.checked)}
-                        aria-label={`Select ${item.name}`}
-                        className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed sm:h-4 sm:w-4"
-                      />
+                        <div className="flex min-w-0 items-center gap-[.75ch]">
+                          <span
+                            aria-hidden
+                            className="shrink-0 text-xs font-semibold tabular-nums text-[#6B7280]"
+                          >
+                            {index + 1}.
+                          </span>
 
-                      <div className="flex min-w-0 items-center gap-[.75ch]">
-                        <span
-                          title={item.name}
-                          className="block min-w-0 truncate text-sm font-semibold"
-                        >
-                          {nameWithoutExtension(item.name)}
-                        </span>
+                          <span
+                            title={item.name}
+                            className="block min-w-0 truncate text-sm font-semibold"
+                          >
+                            {nameWithoutExtension(item.name)}
+                          </span>
 
-                        <span className="shrink-0 whitespace-nowrap text-xs text-[#6B7280]">
-                          {extensionOf(item.name)} - {formatFileSize(item.size)}
-                        </span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-[#6B7280]">
+                            {extensionOf(item.name)} - {formatFileSize(item.size)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex min-w-0 items-center gap-2 px-3 pb-3 pt-1 sm:gap-2.5 sm:border-l sm:border-[#E5E5E5] sm:py-2.5 sm:pl-3.5 sm:pr-3">
-                      <div className="min-w-0 flex-1">
-                        <select
-                          aria-label={`Document profile type for ${item.name}`}
-                          value={item.profile}
+                      <div className="flex min-w-0 items-center gap-2 px-3 pb-3 pt-1 sm:gap-2.5 sm:border-l sm:border-[#E5E5E5] sm:py-2.5 sm:pl-3.5 sm:pr-3">
+                        <div className="min-w-0 flex-1">
+                          <ValidationProfileSelect
+                            value={item.profileChoice}
+                            onValueChange={(value) => updateProfile(item.id, value)}
+                            label={`Validation profile for ${item.name}`}
+                            disabled={isStarting}
+                            customProfiles={customProfiles}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
                           disabled={isStarting}
-                          onChange={(event) => updateProfile(item.id, event.target.value)}
-                          className={selectCls}
+                          aria-label={`Remove ${item.name} from the queue`}
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-400 enabled:hover:bg-[#fff0f0] enabled:hover:text-[#a33636] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
                         >
-                          {PROFILE_OPTIONS.map(([key, label]) => (
-                            <option key={key} value={key}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.id)}
-                        disabled={isStarting}
-                        aria-label={`Remove ${item.name} from the queue`}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-400 enabled:hover:bg-[#fff0f0] enabled:hover:text-[#a33636] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
-                      >
-                        <X className="h-4 w-4" aria-hidden />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
 
           {queue.length === 0 && (
