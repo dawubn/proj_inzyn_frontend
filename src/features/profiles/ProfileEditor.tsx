@@ -42,7 +42,10 @@ interface Props {
 }
 
 function asRow(rule: ValidationRuleDraft): Row {
-  return { id: crypto.randomUUID(), rule };
+  return {
+    id: crypto.randomUUID(),
+    rule: rule.severity === 'info' ? { ...rule, severity: 'warning' } : rule,
+  };
 }
 
 function sourceType(rule: ValidationRuleDraft) {

@@ -303,7 +303,6 @@ export default function DocumentRuleEditor({
               <SelectContent>
                 <SelectItem value="error">Required</SelectItem>
                 <SelectItem value="warning">Warning</SelectItem>
-                <SelectItem value="info">Information</SelectItem>
               </SelectContent>
             </Select>
           </div>
