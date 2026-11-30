@@ -75,16 +75,10 @@ function formatFileSize(bytes: number): string {
 }
 
 export function validateFiles(files: File[]): string {
-  if (files.length > MAX_FILES_COUNT)
-    return `You can upload up to ${MAX_FILES_COUNT} files at once.`;
-
   const invalidType = files.find(
     (file) => !ALLOWED_DOCUMENT_MIME_TYPES.includes(file.type as AllowedDocumentMimeType),
   );
   if (invalidType) return 'Supported formats: PDF, JPG, PNG.';
-
-  const oversized = files.find((file) => file.size > MAX_FILE_SIZE_BYTES);
-  if (oversized) return `File size must not exceed ${formatFileSize(MAX_FILE_SIZE_BYTES)}.`;
 
   return '';
 }

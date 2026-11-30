@@ -1,6 +1,6 @@
 import { reanalyzeDocument } from '@/lib/analysisSubmission';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent } from 'react';
+import type { ChangeEvent, CSSProperties, DragEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, Upload, X } from 'lucide-react';
@@ -23,7 +23,6 @@ import {
 import type { ValidationProfileSummary } from '@/api/validationProfiles';
 import {
   DOCUMENT_TYPE_LABELS,
-  MAX_FILES_COUNT,
   fetchDocuments,
   patchDocumentType,
   startDocumentAnalysis,
@@ -44,6 +43,12 @@ type QueueItem = {
 
 const AUTO = 'auto';
 const CUSTOM_PROFILE_PREFIX = 'custom:';
+
+// Minimum number of queued documents required to unlock the selection checkboxes.
+const MIN_DOCS_FOR_SELECTION = 2;
+
+// Maximum number of document rows visible at once; the list scrolls above this count.
+const MAX_VISIBLE_ROWS = 5;
 
 const PROFILE_OPTIONS = Object.entries(DOCUMENT_TYPE_LABELS).filter(([key]) => key !== 'unknown');
 
@@ -168,6 +173,13 @@ export default function DocumentAnalysis() {
     [queue],
   );
 
+  // Checkboxes stay disabled until the queue holds the minimum number of documents.
+  const selectionEnabled = queue.length >= MIN_DOCS_FOR_SELECTION;
+
+  // Height of the visible list area: the max visible rows times the approximate row height in rem.
+  const rowsHeightMobile = `${MAX_VISIBLE_ROWS * 6.1}rem`;
+  const rowsHeightDesktop = `${MAX_VISIBLE_ROWS * 3.8}rem`;
+
   useEffect(() => {
     if (resumeAnalysisId) {
       navigate(processingUrl([resumeAnalysisId]), { replace: true });
@@ -192,6 +204,14 @@ export default function DocumentAnalysis() {
     });
   }, [queue]);
 
+  // Clear the selection when the queue drops below the minimum required for selecting.
+  useEffect(() => {
+    if (!selectionEnabled) {
+      setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
+      setBulkProfile('');
+    }
+  }, [selectionEnabled]);
+
   useEffect(() => {
     if (!selectAllRef.current) return;
 
@@ -203,7 +223,7 @@ export default function DocumentAnalysis() {
   const totalSize = queue.reduce((sum, item) => sum + item.size, 0);
 
   function toggleSelected(id: string, checked: boolean) {
-    if (startingRef.current) return;
+    if (startingRef.current || !selectionEnabled) return;
 
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -216,7 +236,7 @@ export default function DocumentAnalysis() {
   }
 
   function toggleSelectAll(checked: boolean) {
-    if (startingRef.current) return;
+    if (startingRef.current || !selectionEnabled) return;
 
     setSelectedIds(checked ? new Set(queue.map((item) => item.id)) : new Set());
   }
@@ -265,11 +285,6 @@ export default function DocumentAnalysis() {
 
     if (!doc || queuedDocumentIds.has(doc.id)) return;
 
-    if (queue.length >= MAX_FILES_COUNT) {
-      setErrorMessage(`You can upload up to ${MAX_FILES_COUNT} files at once.`);
-      return;
-    }
-
     setQueue((prev) => [
       ...prev,
       {
@@ -291,7 +306,6 @@ export default function DocumentAnalysis() {
 
     const errors: string[] = [];
     const accepted: QueueItem[] = [];
-    let slots = MAX_FILES_COUNT - queue.length;
 
     Array.from(collection).forEach((file) => {
       const validationError = validateFiles([file]);
@@ -313,13 +327,6 @@ export default function DocumentAnalysis() {
         errors.push(`${file.name}: already in the queue.`);
         return;
       }
-
-      if (slots <= 0) {
-        errors.push(`${file.name}: You can upload up to ${MAX_FILES_COUNT} files at once.`);
-        return;
-      }
-
-      slots -= 1;
 
       accepted.push({
         id: crypto.randomUUID(),
@@ -442,7 +449,7 @@ export default function DocumentAnalysis() {
           const uploadedDocument = await uploadDocument(item.file, builtInType);
           documentId = uploadedDocument.id;
 
-          // Zachowujemy ID uploadu na wypadek błędu uruchomienia analizy.
+          // We keep the upload ID in case starting the analysis fails.
           setQueue((prev) =>
             prev.map((entry) =>
               entry.id === item.id ? { ...entry, documentId: uploadedDocument.id } : entry,
@@ -643,9 +650,7 @@ export default function DocumentAnalysis() {
                 </label>
               </div>
 
-              <p className="mt-1.5 text-xs leading-normal text-[#6B7280]">
-                PDF, JPG, PNG · up to 20 MB per file · max {MAX_FILES_COUNT} files
-              </p>
+              <p className="mt-1.5 text-xs leading-normal text-[#6B7280]">PDF, JPG, PNG</p>
             </div>
           </div>
         </section>
@@ -704,10 +709,13 @@ export default function DocumentAnalysis() {
                 ref={selectAllRef}
                 type="checkbox"
                 checked={allSelected}
-                disabled={queue.length === 0 || isStarting}
+                disabled={!selectionEnabled || isStarting}
+                title={
+                  !selectionEnabled ? 'Add at least 2 documents to enable selection' : undefined
+                }
                 onChange={(event) => toggleSelectAll(event.target.checked)}
                 aria-label="Select all documents"
-                className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed sm:h-4 sm:w-4"
+                className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed disabled:opacity-40 sm:h-4 sm:w-4"
               />
 
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 leading-normal">
@@ -726,65 +734,91 @@ export default function DocumentAnalysis() {
           </div>
 
           {queue.length > 0 && (
-            <ul className="m-0 list-none p-0">
-              {queue.map((item) => {
-                const selected = selectedIds.has(item.id);
-                return (
-                  <li
-                    key={item.id}
-                    className={`${rowGrid} border-b border-[#E5E5E5] bg-white last:border-b-0 sm:min-h-14 ${
-                      selected ? 'shadow-[inset_3px_0_0_#171717]' : ''
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3 px-3 pb-1 pt-3 sm:px-4 sm:py-2.5">
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        disabled={isStarting}
-                        onChange={(event) => toggleSelected(item.id, event.target.checked)}
-                        aria-label={`Select ${item.name}`}
-                        className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed sm:h-4 sm:w-4"
-                      />
-
-                      <div className="flex min-w-0 items-center gap-[.75ch]">
-                        <span
-                          title={item.name}
-                          className="block min-w-0 truncate text-sm font-semibold"
-                        >
-                          {nameWithoutExtension(item.name)}
-                        </span>
-
-                        <span className="shrink-0 whitespace-nowrap text-xs text-[#6B7280]">
-                          {extensionOf(item.name)} - {formatFileSize(item.size)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex min-w-0 items-center gap-2 px-3 pb-3 pt-1 sm:gap-2.5 sm:border-l sm:border-[#E5E5E5] sm:py-2.5 sm:pl-3.5 sm:pr-3">
-                      <div className="min-w-0 flex-1">
-                        <ValidationProfileSelect
-                          value={item.profileChoice}
-                          onValueChange={(value) => updateProfile(item.id, value)}
-                          label={`Validation profile for ${item.name}`}
-                          disabled={isStarting}
-                          customProfiles={customProfiles}
+            <div
+              style={
+                {
+                  '--rows-height-mobile': rowsHeightMobile,
+                  '--rows-height-desktop': rowsHeightDesktop,
+                } as CSSProperties
+              }
+              className={
+                queue.length > MAX_VISIBLE_ROWS
+                  ? 'max-h-[var(--rows-height-mobile)] overflow-y-auto overscroll-contain sm:max-h-[var(--rows-height-desktop)]'
+                  : undefined
+              }
+            >
+              <ul className="m-0 list-none p-0">
+                {queue.map((item, index) => {
+                  const selected = selectedIds.has(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className={`${rowGrid} border-b border-[#E5E5E5] bg-white last:border-b-0 sm:min-h-14 ${
+                        selected ? 'shadow-[inset_3px_0_0_#171717]' : ''
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3 px-3 pb-1 pt-3 sm:px-4 sm:py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={!selectionEnabled || isStarting}
+                          title={
+                            !selectionEnabled
+                              ? 'Add at least 2 documents to enable selection'
+                              : undefined
+                          }
+                          onChange={(event) => toggleSelected(item.id, event.target.checked)}
+                          aria-label={`Select ${item.name}`}
+                          className="h-5 w-5 shrink-0 cursor-pointer accent-[#171717] disabled:cursor-not-allowed disabled:opacity-40 sm:h-4 sm:w-4"
                         />
+
+                        <div className="flex min-w-0 items-center gap-[.75ch]">
+                          <span
+                            aria-hidden
+                            className="shrink-0 text-xs font-semibold tabular-nums text-[#6B7280]"
+                          >
+                            {index + 1}.
+                          </span>
+
+                          <span
+                            title={item.name}
+                            className="block min-w-0 truncate text-sm font-semibold"
+                          >
+                            {nameWithoutExtension(item.name)}
+                          </span>
+
+                          <span className="shrink-0 whitespace-nowrap text-xs text-[#6B7280]">
+                            {extensionOf(item.name)} - {formatFileSize(item.size)}
+                          </span>
+                        </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.id)}
-                        disabled={isStarting}
-                        aria-label={`Remove ${item.name} from the queue`}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-400 enabled:hover:bg-[#fff0f0] enabled:hover:text-[#a33636] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
-                      >
-                        <X className="h-4 w-4" aria-hidden />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                      <div className="flex min-w-0 items-center gap-2 px-3 pb-3 pt-1 sm:gap-2.5 sm:border-l sm:border-[#E5E5E5] sm:py-2.5 sm:pl-3.5 sm:pr-3">
+                        <div className="min-w-0 flex-1">
+                          <ValidationProfileSelect
+                            value={item.profileChoice}
+                            onValueChange={(value) => updateProfile(item.id, value)}
+                            label={`Validation profile for ${item.name}`}
+                            disabled={isStarting}
+                            customProfiles={customProfiles}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
+                          disabled={isStarting}
+                          aria-label={`Remove ${item.name} from the queue`}
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-400 enabled:hover:bg-[#fff0f0] enabled:hover:text-[#a33636] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
+                        >
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
 
           {queue.length === 0 && (
