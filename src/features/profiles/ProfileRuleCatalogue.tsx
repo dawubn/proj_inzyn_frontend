@@ -209,63 +209,71 @@ export default function ProfileRuleCatalogue({
   return (
     <aside
       aria-label="Available rules"
-      className="grid min-w-0 gap-4 border-t-4 border-gray-400 pt-4 lg:relative lg:border-t-0 lg:pt-0 lg:before:absolute lg:before:inset-y-0 lg:before:-left-3 lg:before:w-1 lg:before:rounded-full lg:before:bg-gray-400"
+      className="min-w-0 border-t-4 border-gray-400 pt-4 lg:sticky lg:top-4 lg:border-t-0 lg:pt-0 lg:before:absolute lg:before:inset-y-0 lg:before:-left-3 lg:before:w-1 lg:before:rounded-full lg:before:bg-gray-400"
     >
-      {contract && (
-        <CataloguePanel title="Common checks" highlighted>
-          <ul className="grid gap-1">
-            {COMMON_CHECKS.map((field) => {
-              const rule = contract.rules.find(
-                ({ field_name, rule_type }) =>
-                  field_name === field && rule_type === 'required_field',
-              );
-              return (
-                rule && (
-                  <RuleChoice
-                    key={rule.key}
-                    rule={fromTemplate(rule, contract.document_type)}
-                    {...actions}
-                  />
-                )
-              );
-            })}
-          </ul>
-        </CataloguePanel>
-      )}
-      <div className="grid min-w-0 gap-3">
-        <CataloguePanel title="Built-in rule catalogue">
-          <Accordion type="multiple" className="gap-2">
-            {catalogue.profiles.map(({ document_type: source, rules }) => (
-              <CatalogueGroup key={source} value={source} title={DOCUMENT_TYPE_LABELS[source]}>
-                <RuleChoices rules={rules.map((rule) => fromTemplate(rule, source))} {...actions} />
-              </CatalogueGroup>
-            ))}
-          </Accordion>
-        </CataloguePanel>
-        <CataloguePanel title="Rules from saved profiles">
-          {profiles.error ? (
-            <p role="alert" className="px-1.5 py-1 text-sm text-red-700">
-              {profiles.error.message}
-            </p>
-          ) : profiles.isPending ? (
-            <p role="status" className="px-1.5 py-1 text-sm text-gray-600">
-              Loading profiles…
-            </p>
-          ) : savedProfiles.length === 0 ? (
-            <p className="px-1.5 py-1 text-sm text-gray-600">No other saved profiles yet.</p>
-          ) : (
-            <ScrollArea className="[&_[data-slot=scroll-area-viewport]]:max-h-64">
-              <Accordion type="single" collapsible className="gap-2 pr-2">
-                {savedProfiles.map(({ id, name }) => (
-                  <CatalogueGroup key={id} value={id} title={name}>
-                    <SavedProfileChoices profileId={id} {...actions} />
+      <ScrollArea
+        type="auto"
+        className="[&_[data-slot=scroll-area-viewport]]:max-h-[60dvh] lg:[&_[data-slot=scroll-area-viewport]]:max-h-[max(12rem,calc(100dvh-14rem))] lg:[&_[data-slot=scroll-area-viewport]]:overscroll-contain"
+      >
+        <div className="grid min-w-0 gap-4 px-0.5 pb-0.5 pr-3">
+          {contract && (
+            <CataloguePanel title="Common checks" highlighted>
+              <ul className="grid gap-1">
+                {COMMON_CHECKS.map((field) => {
+                  const rule = contract.rules.find(
+                    ({ field_name, rule_type }) =>
+                      field_name === field && rule_type === 'required_field',
+                  );
+                  return (
+                    rule && (
+                      <RuleChoice
+                        key={rule.key}
+                        rule={fromTemplate(rule, contract.document_type)}
+                        {...actions}
+                      />
+                    )
+                  );
+                })}
+              </ul>
+            </CataloguePanel>
+          )}
+          <div className="grid min-w-0 gap-3">
+            <CataloguePanel title="Built-in rule catalogue">
+              <Accordion type="multiple" className="gap-2">
+                {catalogue.profiles.map(({ document_type: source, rules }) => (
+                  <CatalogueGroup key={source} value={source} title={DOCUMENT_TYPE_LABELS[source]}>
+                    <RuleChoices
+                      rules={rules.map((rule) => fromTemplate(rule, source))}
+                      {...actions}
+                    />
                   </CatalogueGroup>
                 ))}
               </Accordion>
-            </ScrollArea>
-          )}
-        </CataloguePanel>
-      </div>
+            </CataloguePanel>
+            <CataloguePanel title="Rules from saved profiles">
+              {profiles.error ? (
+                <p role="alert" className="px-1.5 py-1 text-sm text-red-700">
+                  {profiles.error.message}
+                </p>
+              ) : profiles.isPending ? (
+                <p role="status" className="px-1.5 py-1 text-sm text-gray-600">
+                  Loading profiles…
+                </p>
+              ) : savedProfiles.length === 0 ? (
+                <p className="px-1.5 py-1 text-sm text-gray-600">No other saved profiles yet.</p>
+              ) : (
+                <Accordion type="single" collapsible className="gap-2">
+                  {savedProfiles.map(({ id, name }) => (
+                    <CatalogueGroup key={id} value={id} title={name}>
+                      <SavedProfileChoices profileId={id} {...actions} />
+                    </CatalogueGroup>
+                  ))}
+                </Accordion>
+              )}
+            </CataloguePanel>
+          </div>
+        </div>
+      </ScrollArea>
     </aside>
   );
 }

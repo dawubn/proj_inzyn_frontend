@@ -265,7 +265,7 @@ export default function RuleEditor({
                 {rule.kind === 'template' && (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold">Format condition</p>
+                      <p className="font-semibold">Extra condition</p>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -413,13 +413,19 @@ export default function RuleEditor({
                 : 'The check passes when the field contains a value, including an anonymized value.'}
             </p>
             {rule.kind === 'template' && template?.supports_format && (
-              <Button
-                variant="outline"
-                className={`mt-4 ${profileOutlineButtonClass}`}
-                onClick={() => update({ ...rule, format_pattern: '' })}
-              >
-                <Braces /> Add format condition
-              </Button>
+              <div className="mt-4 space-y-2">
+                <Button
+                  variant="outline"
+                  className={profileOutlineButtonClass}
+                  aria-describedby="extra-condition-help"
+                  onClick={() => update({ ...rule, format_pattern: '' })}
+                >
+                  <Braces /> Add an extra condition
+                </Button>
+                <p id="extra-condition-help" className="text-xs text-gray-600">
+                  Check that the value found by this rule has the expected format.
+                </p>
+              </div>
             )}
           </div>
         )}
