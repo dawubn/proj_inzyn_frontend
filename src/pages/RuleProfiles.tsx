@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, ListChecks, Pencil, Plus } from 'lucide-react';
+import { ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import {
-  archiveValidationProfile,
+  deleteValidationProfile,
   PRIVATE_PROFILES_QUERY,
   type ValidationProfileSummary,
 } from '@/api/validationProfiles';
@@ -32,15 +32,15 @@ export default function RuleProfiles() {
   const profiles = useValidationProfiles();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [archiveTarget, setArchiveTarget] = useState<ValidationProfileSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ValidationProfileSummary | null>(null);
   const [notice, setNotice] = useState(
     (location.state as { notice?: string } | null)?.notice ?? '',
   );
-  const archive = useMutation({
-    mutationFn: archiveValidationProfile,
+  const deleteProfile = useMutation({
+    mutationFn: deleteValidationProfile,
     onSuccess: async () => {
-      setArchiveTarget(null);
-      setNotice('Custom profile archived.');
+      setDeleteTarget(null);
+      setNotice('Custom profile deleted.');
       await queryClient.invalidateQueries({ queryKey: PRIVATE_PROFILES_QUERY });
     },
   });
@@ -128,11 +128,11 @@ export default function RuleProfiles() {
                     variant="ghost"
                     className="text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                     onClick={() => {
-                      archive.reset();
-                      setArchiveTarget(item);
+                      deleteProfile.reset();
+                      setDeleteTarget(item);
                     }}
                   >
-                    <Archive /> Archive
+                    <Trash2 /> Delete
                   </Button>
                 </div>
               </li>
@@ -141,22 +141,21 @@ export default function RuleProfiles() {
         )}
       </Card>
       <AlertDialog
-        open={Boolean(archiveTarget)}
+        open={Boolean(deleteTarget)}
         onOpenChange={(next) => {
-          if (!next && !archive.isPending) setArchiveTarget(null);
+          if (!next && !deleteProfile.isPending) setDeleteTarget(null);
         }}
       >
         <AlertDialogContent>
           <div>
-            <AlertDialogTitle>Archive {archiveTarget?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {deleteTarget?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This profile will be removed from the choices for new analyses. Existing reports keep
-              their checks.
+              This permanently deletes the profile and its rules.
             </AlertDialogDescription>
           </div>
-          {archive.error && (
+          {deleteProfile.error && (
             <p role="alert" className="text-sm text-red-700">
-              {archive.error.message}
+              {deleteProfile.error.message}
             </p>
           )}
           <div className="mt-4 flex justify-end gap-2">
@@ -164,19 +163,19 @@ export default function RuleProfiles() {
               <Button
                 variant="outline"
                 className={profileOutlineButtonClass}
-                disabled={archive.isPending}
+                disabled={deleteProfile.isPending}
               >
                 Cancel
               </Button>
             </AlertDialogCancel>
             <Button
-              className={profilePrimaryButtonClass}
-              disabled={archive.isPending}
+              className="bg-red-600 text-white hover:bg-red-700"
+              disabled={deleteProfile.isPending}
               onClick={() => {
-                if (archiveTarget) archive.mutate(archiveTarget.id);
+                if (deleteTarget) deleteProfile.mutate(deleteTarget.id);
               }}
             >
-              {archive.isPending ? 'Archiving…' : 'Archive profile'}
+              {deleteProfile.isPending ? 'Deleting…' : 'Delete profile'}
             </Button>
           </div>
         </AlertDialogContent>

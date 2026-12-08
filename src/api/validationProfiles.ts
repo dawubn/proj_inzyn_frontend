@@ -141,7 +141,7 @@ export function updateValidationProfile(
   return request<ValidationProfile>(`/custom/${id}`, 'PUT', { ...data, revision });
 }
 
-export function archiveValidationProfile(id: string) {
+export function deleteValidationProfile(id: string) {
   return request<void>(`/custom/${id}`, 'DELETE');
 }
 
