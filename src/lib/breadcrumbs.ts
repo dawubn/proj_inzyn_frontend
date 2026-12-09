@@ -1,4 +1,7 @@
+import { matchPath } from 'react-router-dom';
+
 import { PROCESSING_ROUTE, parseProcessingIds } from '@/lib/analysisStatus';
+import { EDIT_PROFILE_ROUTE, NEW_PROFILE_ROUTE, PROFILES_ROUTE } from '@/lib/profileRoutes';
 
 export type Breadcrumb = {
   label: string;
@@ -7,6 +10,7 @@ export type Breadcrumb = {
 
 const DASHBOARD: Breadcrumb = { label: 'Dashboard', path: '/dashboard' };
 const HISTORY: Breadcrumb = { label: 'Analysis history', path: '/history' };
+const PROFILES: Breadcrumb = { label: 'Custom profiles', path: PROFILES_ROUTE };
 
 const breadcrumbMap: Record<string, Breadcrumb[]> = {
   '/dashboard': [DASHBOARD],
@@ -17,7 +21,12 @@ const breadcrumbMap: Record<string, Breadcrumb[]> = {
     { label: 'Analysis details', path: '/history/analysis-details' },
   ],
   '/document-analysis': [DASHBOARD, { label: 'Document Analysis', path: '/document-analysis' }],
-  '/rule-profiles': [DASHBOARD, { label: 'Rule profiles', path: '/rule-profiles' }],
+  [PROFILES_ROUTE]: [DASHBOARD, PROFILES],
+  [NEW_PROFILE_ROUTE]: [
+    DASHBOARD,
+    PROFILES,
+    { label: 'New custom profile', path: NEW_PROFILE_ROUTE },
+  ],
   '/account-details': [DASHBOARD, { label: 'Account details', path: '/account-details' }],
 };
 
@@ -83,6 +92,10 @@ export function getBreadcrumbs(
       HISTORY,
       { label: analysisLabel ?? 'Analysis details', path: normalizedPath },
     ];
+  }
+
+  if (matchPath(EDIT_PROFILE_ROUTE, normalizedPath)) {
+    return [DASHBOARD, PROFILES, { label: 'Edit custom profile', path: normalizedPath }];
   }
 
   const mappedBreadcrumbs = breadcrumbMap[normalizedPath];

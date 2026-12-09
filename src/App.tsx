@@ -13,6 +13,8 @@ import AnalysisDetails from './pages/AnalysisDetails';
 import OcrResults from './pages/OcrResultsDetailed';
 import AnalysisHistory from '@/pages/AnalysisHistory';
 import AccountDetails from '@/pages/AccountDetails';
+import RuleProfiles from '@/pages/RuleProfiles';
+import RuleProfileForm from '@/pages/RuleProfileForm';
 import Contact from '@/pages/Contact';
 import TermsOfService from '@/pages/legal/TermsOfService';
 import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
@@ -22,6 +24,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 import { useAuthContext } from '@/context/auth-context';
 import { PROCESSING_ROUTE } from '@/lib/analysisStatus';
+import { EDIT_PROFILE_ROUTE, NEW_PROFILE_ROUTE, PROFILES_ROUTE } from '@/lib/profileRoutes';
 
 function App() {
   const authContext = useAuthContext();
@@ -78,7 +81,9 @@ function App() {
 
           <Route path={PROCESSING_ROUTE} element={<DocumentProcessing />} />
 
-          <Route path="/rule-profiles" element={<div>Rule profiles</div>} />
+          <Route path={PROFILES_ROUTE} element={<RuleProfiles />} />
+          <Route path={NEW_PROFILE_ROUTE} element={<RuleProfileForm />} />
+          <Route path={EDIT_PROFILE_ROUTE} element={<RuleProfileForm />} />
 
           <Route path="/account-details" element={<AccountDetails />} />
 

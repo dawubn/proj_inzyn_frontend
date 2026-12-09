@@ -54,6 +54,7 @@ import {
 import { useDownloadReport } from '@/hooks/analysis/useDownloadReport';
 import { getAnalysisStatusConfig, isFinishedStatus } from '@/lib/analysisStatus';
 import { analysisModelInfo, startOptionsFromAnalysis } from '@/lib/analysisOptions';
+import type { FormalSummary } from '@/lib/formalMessages';
 import {
   useMediaQuery,
   DESKTOP_QUERY,
@@ -118,9 +119,17 @@ export default function AnalysisDetails() {
   );
 
   const analysis =
-    analysisData?.status === 200 ? (analysisData.data as DocumentAnalysisResponse) : undefined;
+    analysisData?.status === 200
+      ? (analysisData.data as DocumentAnalysisResponse & {
+          custom_document_type_name?: string | null;
+        })
+      : undefined;
   const formalReport =
     reportData?.status === 200 ? (reportData.data as AnalysisReportResponse) : undefined;
+  const formalSummary = formalReport?.summary as FormalSummary | undefined;
+  const customProfileName =
+    analysis?.custom_document_type_name ??
+    (formalSummary?.custom_profile_id ? formalSummary.profile_name : undefined);
 
   const [docInfo, setDocInfo] = useState<DocumentResponse | null>(null);
 
@@ -146,6 +155,7 @@ export default function AnalysisDetails() {
   const effectiveType = userSelectedType ? documentType : (suggestedType ?? null);
 
   const showBubble =
+    !customProfileName &&
     !bubbleDismissed &&
     userSelectedType &&
     !!suggestedType &&
@@ -396,7 +406,9 @@ export default function AnalysisDetails() {
   }
 
   const typeNotRecognized =
-    isFinishedStatus(analysis.status) && (!effectiveType || effectiveType === 'unknown');
+    !customProfileName &&
+    isFinishedStatus(analysis.status) &&
+    (!effectiveType || effectiveType === 'unknown');
 
   return (
     <div className="w-full max-w-full pb-16 sm:px-2 lg:px-4 lg:pb-0">
@@ -473,8 +485,15 @@ export default function AnalysisDetails() {
                 </div>
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-[#6B7280]">{getDocumentTypeLabel(effectiveType)}</p>
-                  {isFinishedStatus(analysis.status) && (
+                  <p className="text-sm text-[#6B7280]">
+                    {customProfileName ?? getDocumentTypeLabel(effectiveType)}
+                  </p>
+                  {customProfileName && (
+                    <span className="rounded-md bg-gray-200 px-2 py-0.5 text-xs text-gray-700">
+                      Custom profile
+                    </span>
+                  )}
+                  {!customProfileName && isFinishedStatus(analysis.status) && (
                     <button
                       type="button"
                       onClick={openTypeEditor}

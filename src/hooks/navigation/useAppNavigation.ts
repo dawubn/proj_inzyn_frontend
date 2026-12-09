@@ -5,12 +5,13 @@ import { LayoutDashboard, History, FileText, Settings, User } from 'lucide-react
 import { useLogout } from '@/api/auth-wrapper';
 import { fetchAllDocuments, getAnalysisStatus } from '@/api/documents-wrapper';
 import { getBreadcrumbAnalysisId, getBreadcrumbs } from '@/lib/breadcrumbs';
+import { PROFILES_ROUTE } from '@/lib/profileRoutes';
 
 export const menuItems = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Analysis history', path: '/history', icon: History },
   { label: 'Document Analysis', path: '/document-analysis', icon: FileText },
-  { label: 'Rule profiles', path: '/rule-profiles', icon: Settings },
+  { label: 'Custom profiles', path: PROFILES_ROUTE, icon: Settings },
   { label: 'Account details', path: '/account-details', icon: User },
 ];
 

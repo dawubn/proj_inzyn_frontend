@@ -35,6 +35,7 @@ export interface DocumentsPage {
 
 export interface DashboardAnalysis {
   id: string;
+  custom_document_type_name?: string | null;
   document_id: string;
   status: string;
   created_at: string;

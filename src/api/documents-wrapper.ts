@@ -75,16 +75,10 @@ function formatFileSize(bytes: number): string {
 }
 
 export function validateFiles(files: File[]): string {
-  if (files.length > MAX_FILES_COUNT)
-    return `You can upload up to ${MAX_FILES_COUNT} files at once.`;
-
   const invalidType = files.find(
     (file) => !ALLOWED_DOCUMENT_MIME_TYPES.includes(file.type as AllowedDocumentMimeType),
   );
   if (invalidType) return 'Supported formats: PDF, JPG, PNG.';
-
-  const oversized = files.find((file) => file.size > MAX_FILE_SIZE_BYTES);
-  if (oversized) return `File size must not exceed ${formatFileSize(MAX_FILE_SIZE_BYTES)}.`;
 
   return '';
 }
@@ -178,6 +172,7 @@ export async function fetchAnalysisOptions(): Promise<AnalysisOptionsResponse> {
 export async function startDocumentAnalysis(
   documentId: string,
   options?: AnalysisStartOptions,
+  validationProfileId?: string,
 ): Promise<AnalysisResponse> {
   // Built by hand: the categories have to be sent as a repeated parameter
   const params = new URLSearchParams({ document_id: documentId });
@@ -189,6 +184,7 @@ export async function startDocumentAnalysis(
     params.set('ai_analysis', String(options.aiAnalysis));
     if (options.aiModel) params.set('ai_model', options.aiModel);
   }
+  if (validationProfileId) params.set('validation_profile_id', validationProfileId);
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
   const response = await fetch(`${apiUrl}/api/v1/redactions/legal-analysis?${params}`, {
