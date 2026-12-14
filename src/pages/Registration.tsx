@@ -132,6 +132,7 @@ export default function Register() {
                 <Label htmlFor="name">Name</Label>
                 <Input
                   id="name"
+                  autoComplete="given-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="h-10 border-gray-200 focus:border-gray-400 focus:ring-0"
@@ -142,6 +143,7 @@ export default function Register() {
                 <Label htmlFor="surname">Surname</Label>
                 <Input
                   id="surname"
+                  autoComplete="family-name"
                   value={surname}
                   onChange={(e) => setSurname(e.target.value)}
                   className="h-10 border-gray-200 focus:border-gray-400 focus:ring-0"
@@ -152,6 +154,7 @@ export default function Register() {
                 <Label htmlFor="company">Company (optional)</Label>
                 <Input
                   id="company"
+                  autoComplete="organization"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   className="h-10 border-gray-200 focus:border-gray-400 focus:ring-0"
@@ -162,6 +165,7 @@ export default function Register() {
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
+                  autoComplete="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -173,6 +177,7 @@ export default function Register() {
                 <Label htmlFor="password">Password</Label>
                 <Input
                   id="password"
+                  autoComplete="new-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -184,6 +189,7 @@ export default function Register() {
                 <Label htmlFor="repeatPassword">Repeat password</Label>
                 <Input
                   id="repeatPassword"
+                  autoComplete="new-password"
                   type="password"
                   value={repeatPassword}
                   onChange={(e) => setRepeatPassword(e.target.value)}

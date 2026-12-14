@@ -2,7 +2,17 @@
 
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { ChevronDown, ChevronRight, ArrowLeft, User, LogOut } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  ArrowLeft,
+  User,
+  LogOut,
+  ShieldCheck,
+  LayoutGrid,
+  Users,
+  Settings,
+} from 'lucide-react';
 
 import { useMe } from '@/hooks/auth/useMe';
 import { useLogout } from '@/api/auth-wrapper';
@@ -19,11 +29,22 @@ import {
 } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import LegalLinks from '@/components/public/LegalLinks';
+import { ADMIN_ROUTE, ADMIN_SETTINGS_ROUTE, ADMIN_USERS_ROUTE } from '@/lib/adminRoutes';
+import NotificationsBell from './NotificationsBell';
+import UnavailableFeatures from './UnavailableFeatures';
+
+const ADMIN_MENU = [
+  { label: 'Overview', path: ADMIN_ROUTE, icon: LayoutGrid, exact: true },
+  { label: 'Users', path: ADMIN_USERS_ROUTE, icon: Users },
+  { label: 'Global settings', path: ADMIN_SETTINGS_ROUTE, icon: Settings },
+];
 
 type MenuButtonProps = {
   label: string;
   path: string;
   icon: React.ElementType;
+  /** Active only on this exact path, not on the pages below it */
+  exact?: boolean;
 };
 
 export default function AppLayout() {
@@ -31,6 +52,7 @@ export default function AppLayout() {
   const { data: user } = useMe();
   const { navigate, currentPath, breadcrumbs } = useAppNavigation();
   const logoutMutation = useLogout();
+  const isAdmin = user?.role === 'admin';
 
   function handleLogoutClick() {
     logoutMutation.mutate();
@@ -47,8 +69,8 @@ export default function AppLayout() {
       .join(' ');
   };
 
-  function renderMenuButton({ label, path, icon: Icon }: MenuButtonProps) {
-    const isActive = currentPath === path || currentPath.startsWith(`${path}/`);
+  function renderMenuButton({ label, path, icon: Icon, exact = false }: MenuButtonProps) {
+    const isActive = currentPath === path || (!exact && currentPath.startsWith(`${path}/`));
 
     return (
       <button
@@ -117,78 +139,96 @@ export default function AppLayout() {
           </div>
         </div>
 
-        <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
-          <SheetTrigger asChild>
-            <button
-              type="button"
-              aria-label="Open menu"
-              className="flex shrink-0 cursor-pointer items-center gap-3 rounded-full hover:bg-gray-50"
-            >
-              <Avatar className="h-10 w-10 after:border-[#E5E5E5]">
-                <AvatarFallback className="bg-white text-gray-600">
-                  <User size={18} />
-                </AvatarFallback>
-              </Avatar>
-              <ChevronDown size={16} className="text-gray-500" />
-            </button>
-          </SheetTrigger>
-
-          <SheetContent
-            side="right"
-            className="w-[280px] border-l border-[#E5E5E5] bg-[#F5F5F5]/80 px-6 py-6 backdrop-blur-md [&>button]:cursor-pointer"
-          >
-            <SheetHeader className="p-0">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <SheetDescription className="sr-only">
-                Application navigation and user account options
-              </SheetDescription>
-
-              <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1">
+          <UnavailableFeatures />
+          <NotificationsBell />
+          <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                aria-label="Open menu"
+                className="flex shrink-0 cursor-pointer items-center gap-3 rounded-full hover:bg-gray-50"
+              >
+                {isAdmin && (
+                  <span className="rounded-full border border-[#E5E5E5] bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                    Admin
+                  </span>
+                )}
                 <Avatar className="h-10 w-10 after:border-[#E5E5E5]">
                   <AvatarFallback className="bg-white text-gray-600">
                     <User size={18} />
                   </AvatarFallback>
                 </Avatar>
+                <ChevronDown size={16} className="text-gray-500" />
+              </button>
+            </SheetTrigger>
+
+            <SheetContent
+              side="right"
+              className="w-[280px] border-l border-[#E5E5E5] bg-[#F5F5F5]/80 px-6 py-6 backdrop-blur-md [&>button]:cursor-pointer"
+            >
+              <SheetHeader className="p-0">
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Application navigation and user account options
+                </SheetDescription>
+
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10 after:border-[#E5E5E5]">
+                    <AvatarFallback className="bg-white text-gray-600">
+                      <User size={18} />
+                    </AvatarFallback>
+                  </Avatar>
+
+                  <div>
+                    <p className="text-sm font-medium">{user?.email ?? '—'}</p>
+                    <p className="text-xs text-gray-500">{formatRole(user?.role)}</p>
+                  </div>
+                </div>
+              </SheetHeader>
+
+              <Separator className="my-6 bg-[#E5E5E5]" />
+
+              <nav className="space-y-6">
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-gray-500">Menu</p>
+                  <div className="space-y-1">{menuItems.slice(0, 4).map(renderMenuButton)}</div>
+                </div>
+
+                {isAdmin && (
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                      <ShieldCheck size={14} aria-hidden /> Admin panel
+                    </p>
+                    <div className="space-y-1">{ADMIN_MENU.map(renderMenuButton)}</div>
+                  </div>
+                )}
 
                 <div>
-                  <p className="text-sm font-medium">{user?.email ?? '—'}</p>
-                  <p className="text-xs text-gray-500">{formatRole(user?.role)}</p>
+                  <p className="mb-2 text-xs font-semibold text-gray-500">Account</p>
+                  {renderMenuButton({
+                    label: 'Account details',
+                    path: '/account-details',
+                    icon: User,
+                  })}
                 </div>
+              </nav>
+
+              <div className="absolute bottom-6 left-6 right-6 space-y-4">
+                <LegalLinks onNavigate={() => setIsSidebarOpen(false)} />
+
+                <Button
+                  onClick={handleLogoutClick}
+                  disabled={logoutMutation.isPending}
+                  className="h-10 w-full cursor-pointer rounded-lg bg-[#171717] text-white hover:bg-[#2A2A2A] disabled:opacity-50"
+                >
+                  <LogOut size={16} />
+                  {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
+                </Button>
               </div>
-            </SheetHeader>
-
-            <Separator className="my-6 bg-[#E5E5E5]" />
-
-            <nav className="space-y-6">
-              <div>
-                <p className="mb-2 text-xs font-semibold text-gray-500">Menu</p>
-                <div className="space-y-1">{menuItems.slice(0, 4).map(renderMenuButton)}</div>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-semibold text-gray-500">Account</p>
-                {renderMenuButton({
-                  label: 'Account details',
-                  path: '/account-details',
-                  icon: User,
-                })}
-              </div>
-            </nav>
-
-            <div className="absolute bottom-6 left-6 right-6 space-y-4">
-              <LegalLinks onNavigate={() => setIsSidebarOpen(false)} />
-
-              <Button
-                onClick={handleLogoutClick}
-                disabled={logoutMutation.isPending}
-                className="h-10 w-full cursor-pointer rounded-lg bg-[#171717] text-white hover:bg-[#2A2A2A] disabled:opacity-50"
-              >
-                <LogOut size={16} />
-                {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
+            </SheetContent>
+          </Sheet>
+        </div>
       </header>
 
       <main className="px-4 pb-4 sm:px-8 sm:pb-8 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">

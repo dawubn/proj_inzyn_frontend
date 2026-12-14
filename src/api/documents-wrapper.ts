@@ -1,11 +1,10 @@
 import type {
-  AnalysisOptionsResponse,
   DocumentResponse,
   DocumentType,
   DocumentAnalysisResponse,
   PaginatedResponseDocumentResponse,
 } from '@/api/generated/model';
-import type { AnalysisStartOptions } from '@/lib/analysisOptions';
+import type { AnalysisAvailability, AnalysisStartOptions } from '@/lib/analysisOptions';
 import {
   uploadDocumentApiV1DocumentsPost,
   listUserDocumentsApiV1DocumentsGet,
@@ -152,7 +151,7 @@ export async function uploadDocument(
   };
 }
 
-export async function fetchAnalysisOptions(): Promise<AnalysisOptionsResponse> {
+export async function fetchAnalysisOptions(): Promise<AnalysisAvailability> {
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
   const response = await fetch(`${apiUrl}/api/v1/redactions/options`, {
     credentials: 'include',
@@ -162,7 +161,7 @@ export async function fetchAnalysisOptions(): Promise<AnalysisOptionsResponse> {
     throw new Error('Could not load analysis settings');
   }
 
-  return (await response.json()) as AnalysisOptionsResponse;
+  return (await response.json()) as AnalysisAvailability;
 }
 
 /**

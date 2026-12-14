@@ -13,10 +13,14 @@ import ProfileEditor from '@/features/profiles/ProfileEditor';
 import { profileOutlineButtonClass, profilePageClass } from '@/features/profiles/profileStyles';
 import { useValidationProfile } from '@/hooks/analysis/useValidationProfiles';
 import { useMe } from '@/hooks/auth/useMe';
+import { ADMIN_QUERY } from '@/api/admin';
+import { adminUserProfilesUrl } from '@/lib/adminRoutes';
 import { PROFILES_ROUTE } from '@/lib/profileRoutes';
 
 export default function RuleProfileForm() {
-  const { profileId } = useParams();
+  const { profileId, userId } = useParams();
+  // An administrator editing a user's profile goes back to that user's page
+  const returnTo = userId ? adminUserProfilesUrl(userId) : PROFILES_ROUTE;
   const { data: user } = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -34,7 +38,8 @@ export default function RuleProfileForm() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: PRIVATE_PROFILES_QUERY });
-      navigate(PROFILES_ROUTE, { replace: true, state: { notice: 'Custom profile saved.' } });
+      if (userId) await queryClient.invalidateQueries({ queryKey: ADMIN_QUERY });
+      navigate(returnTo, { replace: true, state: { notice: 'Custom profile saved.' } });
     },
   });
 
@@ -46,7 +51,9 @@ export default function RuleProfileForm() {
           {loadError.message}
         </p>
         <Button asChild variant="outline" className={profileOutlineButtonClass}>
-          <Link to={PROFILES_ROUTE}>Back to custom profiles</Link>
+          <Link to={returnTo}>
+            {userId ? "Back to the user's profiles" : 'Back to custom profiles'}
+          </Link>
         </Button>
       </div>
     );
@@ -69,7 +76,7 @@ export default function RuleProfileForm() {
       profile={profile.data}
       saving={save.isPending}
       saveError={save.error?.message ?? ''}
-      onCancel={() => navigate(PROFILES_ROUTE)}
+      onCancel={() => navigate(returnTo)}
       onSave={(data, revision) => save.mutate({ data, revision })}
     />
   );

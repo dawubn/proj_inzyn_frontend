@@ -17,6 +17,60 @@ export const REDACTION_CATEGORY_LABELS: Record<RedactionCategory, string> = {
   phone: 'Phone numbers',
 };
 
+/**
+ * What the server allows for a new analysis. The flags come from the admin panel and are
+ * missing on older servers, which means the user may change everything.
+ */
+export type AnalysisAvailability = AnalysisOptionsResponse & {
+  anonymization_enabled?: boolean;
+  anonymization_can_be_disabled?: boolean;
+  ai_analysis_can_be_disabled?: boolean;
+  type_detection_enabled?: boolean;
+  strict_rules_enabled?: boolean;
+  /** Stages turned off for everyone, e.g. ['type_detection'] */
+  disabled_stages?: string[];
+};
+
+export const STAGE_NAMES: Record<string, string> = {
+  anonymization: 'Anonymization',
+  ai_analysis: 'AI analysis',
+  strict_rules: 'Formal validation',
+  type_detection: 'Document type auto-detection',
+};
+
+/** Stages that are currently unavailable to everyone (turned off or not configured). */
+export function unavailableStages(available: AnalysisAvailability): string[] {
+  if (available.disabled_stages) {
+    const stages = [...available.disabled_stages];
+    if (!available.ai_analysis_available && !stages.includes('ai_analysis')) {
+      stages.push('ai_analysis');
+    }
+    return stages;
+  }
+  return [
+    available.anonymization_enabled === false ? 'anonymization' : null,
+    available.ai_analysis_available ? null : 'ai_analysis',
+    available.strict_rules_enabled === false ? 'strict_rules' : null,
+    available.type_detection_enabled === false ? 'type_detection' : null,
+  ].filter((stage): stage is string => stage !== null);
+}
+
+/** Anonymization is turned off for everyone. */
+export const anonymizationUnavailable = (available: AnalysisAvailability): boolean =>
+  unavailableStages(available).includes('anonymization');
+
+/** Auto-detection of the document type is turned off for everyone. */
+export const typeDetectionUnavailable = (available: AnalysisAvailability | undefined): boolean =>
+  !!available && unavailableStages(available).includes('type_detection');
+
+/** An administrator requires anonymization, so the user cannot turn it off. */
+export const anonymizationRequired = (available: AnalysisAvailability): boolean =>
+  !anonymizationUnavailable(available) && available.anonymization_can_be_disabled === false;
+
+/** An administrator requires the AI analysis (when it is available at all). */
+export const aiAnalysisRequired = (available: AnalysisAvailability): boolean =>
+  available.ai_analysis_available && available.ai_analysis_can_be_disabled === false;
+
 /** Settings chosen in the panel; `aiModel` null means the default model. */
 export type AnalysisSettings = {
   anonymizationEnabled: boolean;
@@ -99,15 +153,24 @@ export function effectiveAiModel(
 /** Turns the panel settings into the options of a new analysis. */
 export function toStartOptions(
   settings: AnalysisSettings,
-  available: AnalysisOptionsResponse,
+  available: AnalysisAvailability,
 ): AnalysisStartOptions {
-  const aiAnalysis = available.ai_analysis_available && settings.aiAnalysisEnabled;
+  const aiAnalysis =
+    available.ai_analysis_available &&
+    (settings.aiAnalysisEnabled || aiAnalysisRequired(available));
+  const anonymize =
+    !anonymizationUnavailable(available) &&
+    (settings.anonymizationEnabled || anonymizationRequired(available));
+  const categories = settings.redactionCategories.filter((category) =>
+    available.redaction_categories.includes(category),
+  );
   return {
-    anonymize: settings.anonymizationEnabled,
-    redactionCategories: settings.anonymizationEnabled
-      ? settings.redactionCategories.filter((category) =>
-          available.redaction_categories.includes(category),
-        )
+    anonymize,
+    // Required anonymization the user had turned off masks every kind of data
+    redactionCategories: anonymize
+      ? settings.anonymizationEnabled && categories.length
+        ? categories
+        : available.redaction_categories
       : [],
     aiAnalysis,
     aiModel: aiAnalysis ? effectiveAiModel(settings, available) : null,
