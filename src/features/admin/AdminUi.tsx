@@ -1,5 +1,5 @@
 // Small building blocks shared by the admin pages.
-import { AlertTriangle, ChevronDown, Search } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Search, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
@@ -58,6 +58,15 @@ export function Panel({
         </footer>
       )}
     </section>
+  );
+}
+
+/** Small square with an icon at the start of a list row. */
+export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#E5E5E5] bg-[#FAFAFA]">
+      <Icon className="size-4 text-gray-600" aria-hidden />
+    </div>
   );
 }
 
@@ -129,7 +138,7 @@ const ISSUE_TONES: [string, string][] = [
   ['medium', 'bg-yellow-100 text-yellow-800'],
 ];
 
-/** AI issues by severity as small coloured counters; formal errors and warnings after them. */
+/** Formal errors and warnings, then AI issues by severity, as small coloured counters. */
 export function IssueCounts({
   counts,
   formalErrors,
@@ -139,28 +148,42 @@ export function IssueCounts({
   formalErrors?: number | null;
   formalWarnings?: number | null;
 }) {
-  const shown = ISSUE_TONES.filter(([key]) => (counts[key] ?? 0) > 0);
-  const formal = (formalErrors ?? 0) + (formalWarnings ?? 0);
-  if (!shown.length && !formal) return <span className="text-gray-400">—</span>;
+  const badges = [
+    {
+      key: 'errors',
+      value: formalErrors ?? 0,
+      title: 'formal errors',
+      tone: 'bg-red-100 text-red-700',
+      prefix: 'E',
+    },
+    {
+      key: 'warnings',
+      value: formalWarnings ?? 0,
+      title: 'formal warnings',
+      tone: 'bg-amber-100 text-amber-800',
+      prefix: 'W',
+    },
+    ...ISSUE_TONES.map(([key, tone]) => ({
+      key,
+      value: counts[key] ?? 0,
+      title: `${key} AI issues`,
+      tone: `${tone} ring-1 ring-inset ring-current/20`,
+      prefix: 'AI',
+    })),
+  ].filter((badge) => badge.value > 0);
+
+  if (!badges.length) return <span className="text-gray-400">—</span>;
   return (
-    <span className="inline-flex items-center gap-1">
-      {shown.map(([key, tone]) => (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {badges.map((badge) => (
         <span
-          key={key}
-          title={`${counts[key]} ${key}`}
-          className={`inline-grid h-4 min-w-4 place-items-center rounded px-1 text-[10px] font-semibold ${tone}`}
+          key={badge.key}
+          title={`${badge.value} ${badge.title}`}
+          className={`inline-grid h-4 min-w-4 place-items-center whitespace-nowrap rounded px-1 text-[10px] font-semibold ${badge.tone}`}
         >
-          {counts[key]}
+          {badge.prefix} {badge.value}
         </span>
       ))}
-      {formal > 0 && (
-        <span
-          title={`Formal validation: ${formalErrors ?? 0} errors, ${formalWarnings ?? 0} warnings`}
-          className="inline-grid h-4 min-w-4 place-items-center rounded bg-gray-100 px-1 text-[10px] font-semibold text-gray-700"
-        >
-          {formal}
-        </span>
-      )}
     </span>
   );
 }

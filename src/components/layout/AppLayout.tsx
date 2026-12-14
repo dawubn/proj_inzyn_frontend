@@ -30,8 +30,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import LegalLinks from '@/components/public/LegalLinks';
 import { ADMIN_ROUTE, ADMIN_SETTINGS_ROUTE, ADMIN_USERS_ROUTE } from '@/lib/adminRoutes';
-import NotificationsBell from './NotificationsBell';
-import UnavailableFeatures from './UnavailableFeatures';
+import GlobalSettingsIndicator from './GlobalSettingsIndicator';
 
 const ADMIN_MENU = [
   { label: 'Overview', path: ADMIN_ROUTE, icon: LayoutGrid, exact: true },
@@ -140,8 +139,7 @@ export default function AppLayout() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <UnavailableFeatures />
-          <NotificationsBell />
+          <GlobalSettingsIndicator />
           <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
             <SheetTrigger asChild>
               <button

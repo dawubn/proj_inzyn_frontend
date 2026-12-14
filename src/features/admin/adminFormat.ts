@@ -1,16 +1,13 @@
-import type { AnalysisStage, AuditEntry, UserSummary } from '@/api/admin';
+import type { AiModel, AnalysisStage, AuditEntry, UserSummary } from '@/api/admin';
+import type { AiModelOption } from '@/api/generated/model';
+import { STAGE_NAMES } from '@/lib/analysisOptions';
 
+/** Same names as in the analysis form and the "!" in the header. */
 export const STAGE_LABELS: Record<AnalysisStage, string> = {
-  anonymization: 'Anonymization',
-  ai_analysis: 'AI analysis',
-  strict_rules: 'Strict rules',
-  type_detection: 'Type auto-detection',
-};
-
-export const PIPELINE_LABELS: Record<string, string> = {
-  ocr: 'OCR',
-  ...STAGE_LABELS,
-  type_detection: 'Type detection',
+  anonymization: STAGE_NAMES.anonymization,
+  ai_analysis: STAGE_NAMES.ai_analysis,
+  strict_rules: STAGE_NAMES.strict_rules,
+  type_detection: STAGE_NAMES.type_detection,
 };
 
 export const STAGE_DESCRIPTIONS: Record<AnalysisStage, string> = {
@@ -20,13 +17,35 @@ export const STAGE_DESCRIPTIONS: Record<AnalysisStage, string> = {
   type_detection: 'Contract, invoice, lawsuit, patent… detected from the text',
 };
 
-export const NOTICE_LABELS: Record<string, string> = {
-  type_detection_off: 'Auto-detection off',
-  ai_analysis_off: 'AI analysis off',
-  strict_rules_off: 'Strict rules off',
-  anonymization_enforced: 'Anonymization enforced',
-  no_ai_models: 'No AI model available',
-};
+export const SEVERITY_TONE = { error: 'red', warning: 'amber', info: 'gray' } as const;
+
+/**
+ * Models of the admin endpoint plus every model the analysis offers. The admin endpoint
+ * may list only the default model, so the others are added from the analysis options.
+ */
+export function mergeModels(
+  admin: AiModel[],
+  offered: AiModelOption[],
+  defaultModel: string | null,
+): AiModel[] {
+  const known = new Set(admin.map((item) => item.name));
+  const extra = offered
+    .filter((option) => !known.has(option.name))
+    .map<AiModel>((option) => ({
+      name: option.name,
+      enabled: true,
+      is_default: option.name === defaultModel,
+      configured: true,
+      available: true,
+      usage_count: 0,
+      recommended: option.recommended ?? false,
+      description: option.description ?? null,
+      cost: option.cost ?? null,
+      speed: option.speed ?? null,
+      quality: option.quality ?? null,
+    }));
+  return [...admin, ...extra];
+}
 
 export const SKIP_REASON_LABELS: Record<string, string> = {
   disabled_by_admin: 'turned off by an administrator',
@@ -98,28 +117,27 @@ export function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** 08.12.2026 */
 export function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  return new Date(iso)
+    .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    .replace(/\//g, '.');
 }
 
 export function formatDateTime(iso: string) {
-  return `${formatDay(iso).replace(/\//g, '.')} ${formatTime(iso)}`;
+  return `${formatDay(iso)} ${formatTime(iso)}`;
 }
 
 /** 21:40 for today, 08.12.2026 for other days. */
 export function formatWhen(iso: string) {
-  return isToday(new Date(iso)) ? formatTime(iso) : formatDay(iso).replace(/\//g, '.');
+  return isToday(new Date(iso)) ? formatTime(iso) : formatDay(iso);
 }
 
 /** "today 21:40" or "08.12.2026". */
 export function formatActivity(iso: string | null) {
   if (!iso) return '—';
   const date = new Date(iso);
-  return isToday(date) ? `today ${formatTime(iso)}` : formatDay(iso).replace(/\//g, '.');
+  return isToday(date) ? `today ${formatTime(iso)}` : formatDay(iso);
 }
 
 /** Time of a log line with milliseconds, e.g. 21:44:02.418 (date added for older days). */

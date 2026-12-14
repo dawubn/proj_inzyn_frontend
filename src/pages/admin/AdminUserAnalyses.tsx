@@ -14,7 +14,10 @@ const PAGE_SIZE = 10;
 export default function AdminUserAnalyses() {
   const { userId = '' } = useParams();
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(1);
+  // The page goes back to 1 when another user is opened on the same route
+  const [paging, setPaging] = useState({ userId, page: 1 });
+  const page = paging.userId === userId ? paging.page : 1;
+  const setPage = (next: number) => setPaging({ userId, page: next });
   const [toDelete, setToDelete] = useState<AdminAnalysis | null>(null);
   const report = useDownloadReport();
 

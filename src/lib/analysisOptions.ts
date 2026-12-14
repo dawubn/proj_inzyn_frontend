@@ -29,6 +29,11 @@ export type AnalysisAvailability = AnalysisOptionsResponse & {
   strict_rules_enabled?: boolean;
   /** Stages turned off for everyone, e.g. ['type_detection'] */
   disabled_stages?: string[];
+  /**
+   * Other global settings in effect, with the keys of the admin status notices,
+   * e.g. ['models_blocked', 'rules_blocked']. Shown behind the "!" in the header.
+   */
+  notices?: string[];
 };
 
 export const STAGE_NAMES: Record<string, string> = {

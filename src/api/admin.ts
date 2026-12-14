@@ -268,7 +268,7 @@ function filenameFromDisposition(header: string | null, fallback: string): strin
   return match?.[1] ?? fallback;
 }
 
-/** Downloads a file answered by the API (CSV export, log file). */
+/** Downloads a file answered by the API (log file). */
 async function download(path: string, query: Query, fallbackName: string): Promise<void> {
   const response = await send(path, {}, query);
   const blob = await response.blob();
@@ -287,7 +287,6 @@ async function download(path: string, query: Query, fallbackName: string): Promi
 
 export const ADMIN_QUERY = ['admin'] as const;
 export const adminKeys = {
-  status: [...ADMIN_QUERY, 'status'] as const,
   overview: [...ADMIN_QUERY, 'overview'] as const,
   settings: [...ADMIN_QUERY, 'settings'] as const,
   analyses: (filters: AnalysisFilters) => [...ADMIN_QUERY, 'analyses', filters] as const,
@@ -300,9 +299,8 @@ export const adminKeys = {
   privateProfile: (id: string) => [...ADMIN_QUERY, 'private-profile', id] as const,
 };
 
-// Overview and status
+// Overview
 
-export const getSystemStatus = () => request<SystemStatus>('/admin/status');
 export const getOverview = () => request<Overview>('/admin/overview');
 
 export type AnalysisFilters = {
@@ -328,10 +326,8 @@ export const setModelEnabled = (name: string, enabled: boolean) =>
 export const setDefaultModel = (name: string) =>
   request<AiModel>('/admin/ai-models/default', json('PUT', { name }));
 
-export const updateStage = (
-  stage: AnalysisStage,
-  changes: { enabled?: boolean; user_can_skip?: boolean },
-) => request<Stage>(`/admin/stages/${stage}`, json('PATCH', changes));
+export const updateStage = (stage: AnalysisStage, changes: { enabled: boolean }) =>
+  request<Stage>(`/admin/stages/${stage}`, json('PATCH', changes));
 
 export const setGlobalProfileActive = (id: string, isActive: boolean, replace = false) =>
   request<{ profile: GlobalProfile; replaced_profile: { id: string; name: string } | null }>(
@@ -367,9 +363,6 @@ export type UserFilters = {
 
 export const listUsers = (filters: UserFilters) =>
   request<Page<AdminUser>>('/admin/users', {}, filters);
-
-export const exportUsers = (filters: UserFilters) =>
-  download('/admin/users/export.csv', { ...filters, page: undefined }, 'users.csv');
 
 export const getUser = (id: string) => request<AdminUserDetail>(`/admin/users/${id}`);
 

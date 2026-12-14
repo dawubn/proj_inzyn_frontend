@@ -16,7 +16,14 @@ import { Button } from '@/components/ui/button';
 import { AdminUserHeader } from '@/features/admin/AdminUserHeader';
 import { ConfirmDialog } from '@/features/admin/ConfirmDialog';
 import { PrivateProfileSheet } from '@/features/admin/PrivateProfileSheet';
-import { ErrorNote, Panel, Pill, TableMessage, outlineButtonCls } from '@/features/admin/AdminUi';
+import {
+  ErrorNote,
+  IconBox,
+  Panel,
+  Pill,
+  TableMessage,
+  outlineButtonCls,
+} from '@/features/admin/AdminUi';
 import { formatDay } from '@/features/admin/adminFormat';
 import { adminUserProfileEditUrl } from '@/lib/adminRoutes';
 
@@ -70,7 +77,7 @@ export default function AdminUserProfiles() {
           <Panel
             title="Analysis profiles"
             meta={`owned by ${user.email} · ${profiles.data?.length ?? 0} profiles`}
-            footer="Edits, blocks and deletions made here are recorded and the user gets a notification."
+            footer="Edits, blocks and deletions made here are recorded in the change history."
           >
             {profiles.error ? (
               <TableMessage>Could not load profiles: {profiles.error.message}</TableMessage>
@@ -86,9 +93,7 @@ export default function AdminUserProfiles() {
                     className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#E5E5E5] bg-[#FAFAFA]">
-                        <ListChecks className="size-4 text-gray-600" aria-hidden />
-                      </div>
+                      <IconBox icon={ListChecks} />
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-1.5 font-medium text-gray-900">
                           <span className="[overflow-wrap:anywhere]">{item.name}</span>
@@ -99,8 +104,7 @@ export default function AdminUserProfiles() {
                           {item.critical_rule_count > 0 &&
                             ` · ${item.critical_rule_count} critical`}
                           {' · '}used in {item.usage_count} analyses
-                          {item.updated_at &&
-                            ` · edited ${formatDay(item.updated_at).replace(/\//g, '.')}`}
+                          {item.updated_at && ` · edited ${formatDay(item.updated_at)}`}
                         </p>
                       </div>
                     </div>

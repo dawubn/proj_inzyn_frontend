@@ -10,6 +10,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 
+import { SEVERITY_TONE } from './adminFormat';
 import { Pill } from './AdminUi';
 
 const KIND_LABELS: Record<ValidationRuleDraft['kind'], string> = {
@@ -19,8 +20,6 @@ const KIND_LABELS: Record<ValidationRuleDraft['kind'], string> = {
   document_rule: 'document rule',
   regex_match: 'pattern',
 };
-
-const SEVERITY_TONE = { error: 'red', warning: 'amber', info: 'gray' } as const;
 
 function ruleDetail(rule: ValidationRuleDraft) {
   switch (rule.kind) {

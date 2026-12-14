@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronDown, Download, History, ListChecks } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ChevronDown, History, ListChecks } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-import {
-  adminKeys,
-  exportUsers,
-  listUsers,
-  type UserFilters,
-  type UserRole,
-  type UserSort,
-} from '@/api/admin';
+import { adminKeys, listUsers, type UserFilters, type UserRole, type UserSort } from '@/api/admin';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  ErrorNote,
   FilterSelect,
   PageHeader,
   Pagination,
@@ -58,7 +50,6 @@ export default function AdminUsers() {
     queryFn: () => listUsers(filters),
     placeholderData: keepPreviousData,
   });
-  const exportCsv = useMutation({ mutationFn: () => exportUsers(filters) });
 
   function filterChanged<T>(setter: (value: T) => void) {
     return (value: T) => {
@@ -74,19 +65,7 @@ export default function AdminUsers() {
       <PageHeader
         title="Users"
         description="All accounts. Open a user to see their analysis history or analysis profiles."
-        actions={
-          <Button
-            variant="outline"
-            className={outlineButtonCls}
-            disabled={exportCsv.isPending}
-            onClick={() => exportCsv.mutate()}
-          >
-            <Download aria-hidden /> {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
-          </Button>
-        }
       />
-
-      {exportCsv.error && <ErrorNote>{exportCsv.error.message}</ErrorNote>}
 
       <div className="flex flex-col gap-2 lg:flex-row">
         <SearchInput

@@ -151,6 +151,9 @@ export async function uploadDocument(
   };
 }
 
+/** Query key of the analysis options; the header, the analysis form and the admin share it. */
+export const ANALYSIS_OPTIONS_QUERY = ['analysis-options'] as const;
+
 export async function fetchAnalysisOptions(): Promise<AnalysisAvailability> {
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
   const response = await fetch(`${apiUrl}/api/v1/redactions/options`, {

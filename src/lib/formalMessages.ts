@@ -9,21 +9,21 @@ export const outcomeLabels: Record<FormalOutcome, string> = {
   not_applicable: 'Not required',
   error: 'Unavailable',
 };
-// Interface labels stay in English; document findings are written in Polish.
-const fieldLabels: Record<string, string> = {
-  has_date: 'Data dokumentu',
-  has_principal_section: 'Mocodawca',
-  has_attorney_section: 'Pełnomocnik',
-  has_authorization_scope_section: 'Zakres umocowania',
-  has_parties_section: 'Oznaczenie stron',
-  has_subject_section: 'Przedmiot umowy',
-  has_court_section: 'Oznaczenie sądu',
-  has_claim_section: 'Żądanie pozwu',
-  has_justification_section: 'Uzasadnienie',
-  has_signature: 'Podpis',
-  has_attachments_section: 'Załączniki',
-  has_text: 'Treść dokumentu',
-  document_type: 'Rodzaj dokumentu',
+// Labels of the predefined profile elements (shown in the UI and the admin panel).
+export const fieldLabels: Record<string, string> = {
+  has_date: 'Document date',
+  has_principal_section: 'Principal',
+  has_attorney_section: 'Attorney',
+  has_authorization_scope_section: 'Scope of authorization',
+  has_parties_section: 'Parties',
+  has_subject_section: 'Subject of the contract',
+  has_court_section: 'Court',
+  has_claim_section: 'Claim',
+  has_justification_section: 'Justification',
+  has_signature: 'Signature',
+  has_attachments_section: 'Attachments',
+  has_text: 'Document text',
+  document_type: 'Document type',
 };
 const reasonMessages: Record<string, string> = {
   VALUE_FOUND: 'Ten element jest wypełniony.',
@@ -109,7 +109,7 @@ export function displayMessage(check: {
 export function displayLabel(ruleName: string, fieldName?: string | null): string {
   return (
     fieldLabels[fieldName ?? ''] ??
-    (ruleName === 'Formal validation profile' ? 'Rodzaj dokumentu' : ruleName)
+    (ruleName === 'Formal validation profile' ? 'Document type' : ruleName)
   );
 }
 

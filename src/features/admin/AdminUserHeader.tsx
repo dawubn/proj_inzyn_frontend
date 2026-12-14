@@ -38,7 +38,7 @@ export function AdminUserHeader({
               <UserRolePill role={data.role} />
             </h1>
             <p className="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">
-              {data.email} · joined {formatDay(data.created_at).replace(/\//g, '.')} · last active{' '}
+              {data.email} · joined {formatDay(data.created_at)} · last active{' '}
               {formatActivity(data.last_active_at)}
             </p>
           </div>

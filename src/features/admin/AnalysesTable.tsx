@@ -1,11 +1,17 @@
 import { BarChart3, ChevronRight, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-import type { AdminAnalysis } from '@/api/admin';
+import type { AdminAnalysis, AnalysisStage } from '@/api/admin';
 import { Button } from '@/components/ui/button';
 import { isCompletedStatus, isFinishedStatus, processingUrl } from '@/lib/analysisStatus';
 
-import { formatDateTime, formatWhen, SKIP_REASON_LABELS, shortId } from './adminFormat';
+import {
+  formatDateTime,
+  formatWhen,
+  SKIP_REASON_LABELS,
+  shortId,
+  STAGE_LABELS,
+} from './adminFormat';
 import { AnalysisStatusText, IssueCounts, outlineButtonCls, tdCls, thCls } from './AdminUi';
 
 function modelLabel(analysis: AdminAnalysis) {
@@ -14,7 +20,7 @@ function modelLabel(analysis: AdminAnalysis) {
   return reason && reason !== 'disabled_by_user' ? 'Skipped' : 'Turned off';
 }
 
-export function analysisUrl(analysis: AdminAnalysis) {
+function analysisUrl(analysis: AdminAnalysis) {
   return isCompletedStatus(analysis.status)
     ? `/analysis/${analysis.id}`
     : processingUrl([analysis.id]);
@@ -62,7 +68,7 @@ export function AnalysesTable({
               .filter(([, stage]) => stage.status === 'skipped')
               .map(
                 ([key, stage]) =>
-                  `${key.replace('_', ' ')}: ${SKIP_REASON_LABELS[stage.reason ?? ''] ?? 'skipped'}`,
+                  `${STAGE_LABELS[key as AnalysisStage] ?? key.replace(/_/g, ' ')}: ${SKIP_REASON_LABELS[stage.reason ?? ''] ?? 'skipped'}`,
               );
             return (
               <tr key={analysis.id} className="hover:bg-gray-50/70">

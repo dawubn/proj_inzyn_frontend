@@ -11,6 +11,7 @@ import {
   listUsers,
   type AnalysisFilters,
 } from '@/api/admin';
+import { ANALYSIS_OPTIONS_QUERY, fetchAnalysisOptions } from '@/api/documents-wrapper';
 import { Button } from '@/components/ui/button';
 import { AnalysesTable } from '@/features/admin/AnalysesTable';
 import {
@@ -27,7 +28,7 @@ import {
 } from '@/features/admin/AdminUi';
 import { CollapsibleSection } from '@/features/admin/CollapsibleSection';
 import { LogViewer } from '@/features/admin/LogViewer';
-import { STAGE_LABELS, STATUS_GROUPS, formatTime } from '@/features/admin/adminFormat';
+import { STAGE_LABELS, STATUS_GROUPS, formatTime, mergeModels } from '@/features/admin/adminFormat';
 import { useDebounced } from '@/hooks/useDebounced';
 import { ADMIN_SETTINGS_ROUTE } from '@/lib/adminRoutes';
 
@@ -74,6 +75,10 @@ export default function AdminOverview() {
     placeholderData: keepPreviousData,
   });
   const settings = useQuery({ queryKey: adminKeys.settings, queryFn: getSettings });
+  const analysisOptions = useQuery({
+    queryKey: ANALYSIS_OPTIONS_QUERY,
+    queryFn: fetchAnalysisOptions,
+  });
   const users = useQuery({
     queryKey: adminKeys.users({ page_size: 100, sort: 'email' }),
     queryFn: () => listUsers({ page_size: 100, sort: 'email' }),
@@ -90,10 +95,15 @@ export default function AdminOverview() {
   const modelOptions = useMemo(
     () => [
       { value: '', label: 'All models' },
-      ...(settings.data?.models ?? []).map((item) => ({ value: item.name, label: item.name })),
+      // Same list as in the global settings, not only the models the admin endpoint knows
+      ...mergeModels(
+        settings.data?.models ?? [],
+        analysisOptions.data?.ai_models ?? [],
+        settings.data?.default_model ?? null,
+      ).map((item) => ({ value: item.name, label: item.name })),
       { value: 'none', label: 'Without AI' },
     ],
-    [settings.data],
+    [settings.data, analysisOptions.data],
   );
 
   function filterChanged<T>(setter: (value: T) => void) {
