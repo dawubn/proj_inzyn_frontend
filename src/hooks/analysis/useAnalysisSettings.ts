@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { fetchAnalysisOptions } from '@/api/documents-wrapper';
+import { ANALYSIS_OPTIONS_QUERY, fetchAnalysisOptions } from '@/api/documents-wrapper';
 import {
   analysisSettingsError,
   loadAnalysisSettings,
@@ -15,7 +15,7 @@ export function useAnalysisSettings() {
   const [settings, setSettingsState] = useState<AnalysisSettings>(loadAnalysisSettings);
 
   const optionsQuery = useQuery({
-    queryKey: ['analysis-options'],
+    queryKey: ANALYSIS_OPTIONS_QUERY,
     queryFn: fetchAnalysisOptions,
     staleTime: 5 * 60_000,
     retry: 1,

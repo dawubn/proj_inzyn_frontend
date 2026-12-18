@@ -64,6 +64,8 @@ export type ValidationProfileWrite = {
 export type ValidationProfileSummary = Omit<ValidationProfileWrite, 'rules'> & {
   id: string;
   revision: number;
+  /** Blocked by an administrator: kept, but it cannot start an analysis */
+  blocked_by_admin?: boolean;
 };
 
 export type ValidationProfile = ValidationProfileSummary & { rules: ValidationRuleDraft[] };

@@ -8,6 +8,7 @@ import { FolderOpen, Upload, X } from 'lucide-react';
 import { formatFileSize } from '@/lib/formatters';
 import AnalysisSettingsPanel from '@/features/analysis/AnalysisSettingsPanel';
 import { useAnalysisSettings } from '@/hooks/analysis/useAnalysisSettings';
+import { documentTypeRequired } from '@/lib/analysisOptions';
 import { useValidationProfiles } from '@/hooks/analysis/useValidationProfiles';
 import { processingUrl } from '@/lib/analysisStatus';
 import {
@@ -59,6 +60,7 @@ function ValidationProfileSelect({
   disabled,
   customProfiles,
   placeholder,
+  autoUnavailable = false,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -66,6 +68,7 @@ function ValidationProfileSelect({
   disabled: boolean;
   customProfiles: ValidationProfileSummary[];
   placeholder?: string;
+  autoUnavailable?: boolean;
 }) {
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled}>
@@ -78,20 +81,23 @@ function ValidationProfileSelect({
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Built-in profiles</SelectLabel>
-          {PROFILE_OPTIONS.map(([key, name]) => (
-            <SelectItem key={key} value={key}>
-              {name}
-            </SelectItem>
-          ))}
+          {PROFILE_OPTIONS.map(([key, name]) => {
+            const unavailable = key === AUTO && autoUnavailable;
+            return (
+              <SelectItem key={key} value={key} disabled={unavailable}>
+                {unavailable ? `${name} (currently unavailable)` : name}
+              </SelectItem>
+            );
+          })}
         </SelectGroup>
         {customProfiles.length > 0 && (
           <>
             <SelectSeparator />
             <SelectGroup>
               <SelectLabel>Custom profiles</SelectLabel>
-              {customProfiles.map(({ id, name }) => (
-                <SelectItem key={id} value={`${CUSTOM_PROFILE_PREFIX}${id}`}>
-                  {name}
+              {customProfiles.map(({ id, name, blocked_by_admin: blocked }) => (
+                <SelectItem key={id} value={`${CUSTOM_PROFILE_PREFIX}${id}`} disabled={blocked}>
+                  {blocked ? `${name} (blocked by the administrator)` : name}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -141,6 +147,7 @@ export default function DocumentAnalysis() {
   const [isStarting, setIsStarting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const analysisSettings = useAnalysisSettings();
+  const autoUnavailable = documentTypeRequired(analysisSettings.available);
   const { data: customProfiles = [] } = useValidationProfiles();
 
   const selectAllRef = useRef<HTMLInputElement | null>(null);
@@ -420,6 +427,11 @@ export default function DocumentAnalysis() {
       return;
     }
 
+    if (autoUnavailable && queue.some((item) => item.profileChoice === AUTO)) {
+      setErrorMessage('Auto-detect is currently unavailable. Choose a document type.');
+      return;
+    }
+
     const startOptions = analysisSettings.startOptions;
 
     startingRef.current = true;
@@ -674,6 +686,7 @@ export default function DocumentAnalysis() {
                 placeholder="Choose a profile"
                 disabled={isStarting}
                 customProfiles={customProfiles}
+                autoUnavailable={autoUnavailable}
               />
             </div>
 
@@ -801,6 +814,7 @@ export default function DocumentAnalysis() {
                             label={`Validation profile for ${item.name}`}
                             disabled={isStarting}
                             customProfiles={customProfiles}
+                            autoUnavailable={autoUnavailable}
                           />
                         </div>
 
