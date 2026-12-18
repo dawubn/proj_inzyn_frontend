@@ -68,6 +68,12 @@ export const anonymizationUnavailable = (available: AnalysisAvailability): boole
 export const typeDetectionUnavailable = (available: AnalysisAvailability | undefined): boolean =>
   !!available && unavailableStages(available).includes('type_detection');
 
+export const documentTypeRequired = (available: AnalysisAvailability | undefined): boolean => {
+  if (!available) return false;
+  const stages = unavailableStages(available);
+  return stages.includes('type_detection') && !stages.includes('strict_rules');
+};
+
 /** An administrator requires anonymization, so the user cannot turn it off. */
 export const anonymizationRequired = (available: AnalysisAvailability): boolean =>
   !anonymizationUnavailable(available) && available.anonymization_can_be_disabled === false;

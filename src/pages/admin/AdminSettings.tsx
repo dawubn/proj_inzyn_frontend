@@ -169,7 +169,10 @@ export default function AdminSettings() {
   const builtIn = BUILT_IN_TYPES.map((type) => ({
     type,
     label: DOCUMENT_TYPE_LABELS[type] ?? type,
-    item: data?.global_profiles.find((p) => p.document_type === type) ?? null,
+    item:
+      data?.global_profiles.find((p) => p.document_type === type && p.is_active) ??
+      data?.global_profiles.find((p) => p.document_type === type) ??
+      null,
   }));
   // The switch "all profiles" works on the rows shown here, one profile per document type
   const shownProfiles = builtIn.flatMap(({ item }) => (item ? [item] : []));

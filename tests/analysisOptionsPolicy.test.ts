@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DEFAULT_ANALYSIS_SETTINGS,
+  documentTypeRequired,
   toStartOptions,
   type AnalysisAvailability,
 } from '../src/lib/analysisOptions.ts';
@@ -47,4 +48,18 @@ test('a required AI analysis is not started when the server has none', () => {
   });
   assert.equal(options.aiAnalysis, false);
   assert.equal(options.aiModel, null);
+});
+
+test('a document type is required only when formal validation runs without auto-detection', () => {
+  assert.equal(documentTypeRequired({ ...available, type_detection_enabled: false }), true);
+  assert.equal(
+    documentTypeRequired({
+      ...available,
+      type_detection_enabled: false,
+      strict_rules_enabled: false,
+    }),
+    false,
+  );
+  assert.equal(documentTypeRequired(available), false);
+  assert.equal(documentTypeRequired(undefined), false);
 });

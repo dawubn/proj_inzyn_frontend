@@ -8,7 +8,7 @@ import { FolderOpen, Upload, X } from 'lucide-react';
 import { formatFileSize } from '@/lib/formatters';
 import AnalysisSettingsPanel from '@/features/analysis/AnalysisSettingsPanel';
 import { useAnalysisSettings } from '@/hooks/analysis/useAnalysisSettings';
-import { typeDetectionUnavailable } from '@/lib/analysisOptions';
+import { documentTypeRequired } from '@/lib/analysisOptions';
 import { useValidationProfiles } from '@/hooks/analysis/useValidationProfiles';
 import { processingUrl } from '@/lib/analysisStatus';
 import {
@@ -147,7 +147,7 @@ export default function DocumentAnalysis() {
   const [isStarting, setIsStarting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const analysisSettings = useAnalysisSettings();
-  const autoUnavailable = typeDetectionUnavailable(analysisSettings.available);
+  const autoUnavailable = documentTypeRequired(analysisSettings.available);
   const { data: customProfiles = [] } = useValidationProfiles();
 
   const selectAllRef = useRef<HTMLInputElement | null>(null);
