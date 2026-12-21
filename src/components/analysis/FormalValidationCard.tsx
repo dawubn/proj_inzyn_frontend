@@ -19,6 +19,7 @@ const statusLabels: Record<string, string> = {
   unsupported: 'Checks are not yet available for this document type.',
   type_required: 'Confirm the document type and run the analysis again to check completeness.',
   profile_type_not_covered: 'This profile has no checks for this document type.',
+  skipped: 'Formal validation was unavailable for this analysis.',
 };
 function CheckResult({
   check,
@@ -185,7 +186,7 @@ export function FormalValidationCard({
                 <p className="text-sm text-gray-600">
                   {statusLabels[summary.validation_status ?? ''] ?? 'Results are unavailable.'}
                 </p>
-                {!['unsupported', 'type_required', 'profile_type_not_covered'].includes(
+                {!['unsupported', 'type_required', 'profile_type_not_covered', 'skipped'].includes(
                   summary.validation_status ?? '',
                 ) && (
                   <p className="mt-1 text-xs text-gray-500">

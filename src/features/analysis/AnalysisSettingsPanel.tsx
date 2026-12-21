@@ -1,27 +1,26 @@
 import { useId } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
-import type {
-  AiModelOption,
-  AnalysisOptionsResponse,
-  RedactionCategory,
-} from '@/api/generated/model';
+import type { AiModelOption, RedactionCategory } from '@/api/generated/model';
 import {
   COST_LABELS,
   QUALITY_LABELS,
   REDACTION_CATEGORY_LABELS,
   SPEED_LABELS,
+  aiAnalysisRequired,
   aiModelSummary,
+  anonymizationRequired,
+  anonymizationUnavailable,
   analysisSettingsError,
   effectiveAiModel,
   formatTestCost,
 } from '@/lib/analysisOptions';
-import type { AnalysisSettings } from '@/lib/analysisOptions';
+import type { AnalysisAvailability, AnalysisSettings } from '@/lib/analysisOptions';
 
 type AnalysisSettingsPanelProps = {
   settings: AnalysisSettings;
   onChange: (settings: AnalysisSettings) => void;
-  available: AnalysisOptionsResponse | undefined;
+  available: AnalysisAvailability | undefined;
   isLoading: boolean;
   disabled: boolean;
 };
@@ -165,8 +164,14 @@ export default function AnalysisSettingsPanel({
   }
 
   const error = analysisSettingsError(settings);
+  // Stages an administrator requires are shown as on and cannot be changed
+  const anonymizationOff = anonymizationUnavailable(available);
+  const anonymizationLocked = anonymizationOff || anonymizationRequired(available);
+  const anonymizationOn =
+    !anonymizationOff && (settings.anonymizationEnabled || anonymizationRequired(available));
+  const aiLocked = aiAnalysisRequired(available);
   const aiAvailable = available.ai_analysis_available;
-  const aiEnabled = aiAvailable && settings.aiAnalysisEnabled;
+  const aiEnabled = aiAvailable && (settings.aiAnalysisEnabled || aiLocked);
   const selectedModelName = effectiveAiModel(settings, available);
   const selectedModel = available.ai_models.find((model) => model.name === selectedModelName);
 
@@ -199,7 +204,8 @@ export default function AnalysisSettingsPanel({
           <label className="flex cursor-pointer items-start gap-2.5">
             <input
               type="checkbox"
-              checked={settings.anonymizationEnabled}
+              checked={anonymizationOn}
+              disabled={anonymizationLocked}
               onChange={(event) => update({ anonymizationEnabled: event.target.checked })}
               className={`${checkboxCls} mt-0.5`}
             />
@@ -208,12 +214,14 @@ export default function AnalysisSettingsPanel({
                 Anonymize personal data
               </span>
               <span className="block text-xs text-[#6B7280]">
-                Masks the selected data before the document is sent to Azure.
+                {anonymizationOff
+                  ? 'Currently unavailable.'
+                  : 'Masks the selected data before the document is sent to Azure.'}
               </span>
             </span>
           </label>
 
-          {settings.anonymizationEnabled ? (
+          {anonymizationOff ? null : anonymizationOn ? (
             <div className="mt-3 border-t border-[#E5E5E5] pt-3">
               <p id={`${id}-categories`} className="mb-2 text-xs font-medium text-gray-700">
                 Data to anonymize
@@ -261,22 +269,19 @@ export default function AnalysisSettingsPanel({
             <input
               type="checkbox"
               checked={aiEnabled}
+              disabled={aiLocked}
               onChange={(event) => update({ aiAnalysisEnabled: event.target.checked })}
               className={`${checkboxCls} mt-0.5`}
             />
             <span>
               <span className="block text-sm font-semibold text-[#0A0A0A]">AI legal analysis</span>
               <span className="block text-xs text-[#6B7280]">
-                Looks for legal issues and adds a summary and applicable laws.
+                {aiAvailable
+                  ? 'Looks for legal issues and adds a summary and applicable laws.'
+                  : 'Currently unavailable.'}
               </span>
             </span>
           </label>
-
-          {!aiAvailable && (
-            <p className="mt-3 text-xs text-[#6B7280]">
-              AI analysis is not configured on the server. Only the formal validation will run.
-            </p>
-          )}
 
           {aiEnabled && (
             <div className="mt-3 border-t border-[#E5E5E5] pt-3">

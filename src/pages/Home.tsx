@@ -128,6 +128,7 @@ export default function Home() {
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    autoComplete="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -145,6 +146,7 @@ export default function Home() {
 
                   <Input
                     id="password"
+                    autoComplete="current-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

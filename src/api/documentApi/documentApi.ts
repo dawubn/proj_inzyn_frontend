@@ -41,11 +41,15 @@ export interface DashboardAnalysis {
   created_at: string;
   processing_stage?: string;
   detected_document_type?: string | null;
+  /** Findings of the AI analysis by severity */
   irregularities_count?: {
     critical?: number;
     high?: number;
     medium?: number;
   };
+  /** Formal validation report; null while there is no report */
+  formal_error_count?: number | null;
+  formal_warning_count?: number | null;
 }
 
 export async function uploadDocument(file: File): Promise<UploadedDocumentResponse> {
@@ -108,7 +112,7 @@ export async function fetchDocumentsFromLast7Days(): Promise<DocumentResponse[]>
 }
 
 export async function fetchDashboardAnalyses(limit = 50): Promise<DashboardAnalysis[]> {
-  const response = await authorizedFetch(`${API_URL}/api/v1/redactions`, {
+  const response = await authorizedFetch(`${API_URL}/api/v1/redactions?limit=${limit}`, {
     method: 'GET',
   });
 

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ListChecks, RefreshCw, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import IssueBadges, { issueTotals } from '@/components/analysis/IssueBadges';
 import { useMe } from '@/hooks/auth/useMe';
 import { fetchDocuments } from '@/api/documents-wrapper';
 import type { DocumentResponse } from '@/api/generated/model';
@@ -112,26 +113,15 @@ export default function Dashboard() {
 
   const completedProcessing = allAnalyses.filter((analysis) => isCompletedStatus(analysis.status));
 
+  // Formal errors and warnings count as issues too, not only the AI findings
   const documentsRequiringAttention = completedProcessing.filter(
-    (analysis) =>
-      analysis.irregularities_count &&
-      (analysis.irregularities_count.critical ||
-        analysis.irregularities_count.high ||
-        analysis.irregularities_count.medium),
+    (analysis) => issueTotals(analysis).total > 0,
   ).length;
 
-  const irregularitiesDetected = completedProcessing.reduce((sum, analysis) => {
-    if (!analysis.irregularities_count) {
-      return sum;
-    }
-
-    return (
-      sum +
-      (analysis.irregularities_count.critical || 0) +
-      (analysis.irregularities_count.high || 0) +
-      (analysis.irregularities_count.medium || 0)
-    );
-  }, 0);
+  const irregularitiesDetected = completedProcessing.reduce(
+    (sum, analysis) => sum + issueTotals(analysis).total,
+    0,
+  );
 
   const totalAnalyses = allAnalyses.length;
   const completedAnalyses = completedProcessing.length;
@@ -232,7 +222,9 @@ export default function Dashboard() {
               </p>
             )}
 
-            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+            {/* As tall as a full list (MAX_ANALYSES_IN_LIST rows), so the card keeps its
+                height when there are few or no analyses */}
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto lg:min-h-[560px]">
               {isRedactionsLoading || isDocumentsLoading ? (
                 <p role="status" className="text-xs text-[#737373] sm:text-sm">
                   Loading...
@@ -293,27 +285,7 @@ export default function Dashboard() {
                           </p>
                         </div>
 
-                        {completed && analysis.irregularities_count && (
-                          <div className="flex shrink-0 gap-1">
-                            {analysis.irregularities_count.critical ? (
-                              <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800 sm:text-xs">
-                                {analysis.irregularities_count.critical}
-                              </span>
-                            ) : null}
-
-                            {analysis.irregularities_count.high ? (
-                              <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800 sm:text-xs">
-                                {analysis.irregularities_count.high}
-                              </span>
-                            ) : null}
-
-                            {analysis.irregularities_count.medium ? (
-                              <span className="rounded bg-yellow-100 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-800 sm:text-xs">
-                                {analysis.irregularities_count.medium}
-                              </span>
-                            ) : null}
-                          </div>
-                        )}
+                        {completed && <IssueBadges analysis={analysis} />}
 
                         <span
                           title={viewTitle}

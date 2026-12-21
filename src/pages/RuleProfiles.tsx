@@ -110,7 +110,17 @@ export default function RuleProfiles() {
                     <ListChecks className="size-5 text-gray-600" aria-hidden />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <h3 className="font-semibold [overflow-wrap:anywhere]">{item.name}</h3>
+                    <h3 className="font-semibold [overflow-wrap:anywhere]">
+                      {item.name}
+                      {item.blocked_by_admin && (
+                        <span
+                          title="You can edit it, but analyses cannot use it until it is unblocked"
+                          className="ml-2 inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 align-middle text-[11px] font-medium text-red-800"
+                        >
+                          Blocked by the administrator
+                        </span>
+                      )}
+                    </h3>
                     {item.description && (
                       <p className="whitespace-pre-wrap text-sm text-gray-600 [overflow-wrap:anywhere]">
                         {item.description}

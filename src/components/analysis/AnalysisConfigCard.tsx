@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Brain, ShieldCheck } from 'lucide-react';
 
-import { fetchAnalysisOptions } from '@/api/documents-wrapper';
+import { ANALYSIS_OPTIONS_QUERY, fetchAnalysisOptions } from '@/api/documents-wrapper';
 import type { AnalysisOptions } from '@/api/generated/model';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -26,7 +26,7 @@ export function AnalysisConfigCard({ options, legalResult }: AnalysisConfigCardP
 
   // Only used to describe the model; the card works without it
   const { data: available } = useQuery({
-    queryKey: ['analysis-options'],
+    queryKey: ANALYSIS_OPTIONS_QUERY,
     queryFn: fetchAnalysisOptions,
     staleTime: 5 * 60_000,
     retry: 1,

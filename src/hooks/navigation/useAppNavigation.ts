@@ -4,7 +4,8 @@ import { LayoutDashboard, History, FileText, Settings, User } from 'lucide-react
 
 import { useLogout } from '@/api/auth-wrapper';
 import { fetchAllDocuments, getAnalysisStatus } from '@/api/documents-wrapper';
-import { getBreadcrumbAnalysisId, getBreadcrumbs } from '@/lib/breadcrumbs';
+import { adminKeys, getUser } from '@/api/admin';
+import { getBreadcrumbAnalysisId, getBreadcrumbs, getBreadcrumbUserId } from '@/lib/breadcrumbs';
 import { PROFILES_ROUTE } from '@/lib/profileRoutes';
 
 export const menuItems = [
@@ -46,7 +47,21 @@ export function useAppNavigation() {
     ? `${documentName ?? 'Analysis'} (ID: ${analysisId.slice(0, 8)})`
     : null;
 
-  const breadcrumbs = getBreadcrumbs(location.pathname, location.search, analysisLabel);
+  // Admin pages about one user show the user's e-mail; same query key as the user page
+  const userId = getBreadcrumbUserId(location.pathname);
+  const { data: adminUser } = useQuery({
+    queryKey: adminKeys.user(userId ?? ''),
+    queryFn: () => getUser(userId as string),
+    enabled: !!userId,
+    staleTime: 30_000,
+  });
+
+  const breadcrumbs = getBreadcrumbs(
+    location.pathname,
+    location.search,
+    analysisLabel,
+    adminUser?.email,
+  );
 
   function handleLogout() {
     logoutMutation.mutate();
