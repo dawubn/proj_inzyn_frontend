@@ -52,7 +52,7 @@ export default function AnalysisHistory() {
     refetch: refetchAnalyses,
   } = useQuery<DashboardAnalysis[]>({
     queryKey: ['analysis-history'],
-    queryFn: () => fetchDashboardAnalyses(1000),
+    queryFn: () => fetchDashboardAnalyses(500),
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
